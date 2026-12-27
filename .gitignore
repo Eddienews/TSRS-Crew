@@ -1,0 +1,11 @@
+.venv/
+.pio/
+.pio-core/
+include/secrets.local.h*
+private/
+*.bin
+*.elf
+
+/wifi.local.json*
+/.wifi.local.json*
+tools/__pycache__/

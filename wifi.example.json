@@ -1,0 +1,4 @@
+[
+  {"ssid": "Example Home", "password": "replace-me-at-home"},
+  {"ssid": "Example Hotspot", "password": "replace-me-away"}
+]
