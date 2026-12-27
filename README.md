@@ -1,3 +1,11 @@
+**20:59 → 21:00** · A 24-second software rendering using the clock’s C++ animation code.
+
+Linux setup after cloning — run `chmod +x deploy.sh tools/test-deploy.sh` once in the project directory.
+
+
+
+https://github.com/user-attachments/assets/ad25279e-2de2-401a-99f7-69cb9bb45ae7
+
 # SegmentCrew · beta
 
 A crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the clock every minute. Runs on the 4 MB ESP32-2432S028 / HW-458 dual-USB Cheap Yellow Display with an ILI9341-compatible panel. Uses Sydney time with daylight saving.
