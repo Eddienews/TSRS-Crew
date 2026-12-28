@@ -21,6 +21,16 @@ pio="$PWD/.venv/bin/pio"
 esp="$PLATFORMIO_CORE_DIR/packages/tool-esptoolpy/esptool.py"
 [[ -x $python && -x $pio ]] || fail 'Set up .venv first. See README.md under Linux build.'
 
+case "$(uname -s)" in
+    Darwin) port_pattern='^/dev/cu\.(wch)?usbserial[-[:alnum:]]*$' ;;
+    *) port_pattern='^/dev/ttyUSB[0-9]+$' ;;
+esac
+
+# Python instead of stat(1), whose options differ between Linux and macOS.
+device_id() {
+    "$python" -c 'import os, sys; s = os.stat(sys.argv[1]); print(f"{s.st_dev}:{s.st_ino}")' "$1"
+}
+
 find_port() {
     "$python" - <<'PY'
 from serial.tools.list_ports import comports
@@ -35,13 +45,18 @@ PY
 
 if [[ $mode != build ]]; then
     port=$(find_port)
-    [[ $port =~ ^/dev/ttyUSB[0-9]+$ && -c $port ]] || fail 'Unexpected or missing USB serial port.'
+    [[ $port =~ $port_pattern && -c $port ]] || fail 'Unexpected or missing USB serial port.'
     [[ -r private/cyd.mac ]] || fail 'Missing private/cyd.mac. See README.md for board identification.'
-    mapfile -t paired < private/cyd.mac
+    # A read loop instead of mapfile: macOS ships bash 3.2.
+    paired=()
+    while IFS= read -r expected || [[ -n $expected ]]; do
+        paired+=("$expected")
+    done < private/cyd.mac
+    (( ${#paired[@]} )) || fail 'Invalid private/cyd.mac.'
     for expected in "${paired[@]}"; do
         [[ $expected =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || fail 'Invalid private/cyd.mac.'
     done
-    device=$(stat -Lc '%d:%i' "$port")
+    device=$(device_id "$port")
     echo "Found CYD USB adapter candidate on $port."
 fi
 
@@ -53,7 +68,7 @@ fi
 
 [[ -f $esp ]] || fail 'Run ./deploy.sh --build-only first to install esptool.'
 check_port() {
-    [[ $(find_port) == "$port" && $(stat -Lc '%d:%i' "$port") == "$device" ]] ||
+    [[ $(find_port) == "$port" && $(device_id "$port") == "$device" ]] ||
         fail 'USB device changed. Reconnect the CYD and retry.'
 }
 check_port
