@@ -1,6 +1,6 @@
 {
   "name": "SegmentCrew",
-  "version": "0.6.1-beta",
+  "version": "0.6.2-beta",
   "new_install_prompt_erase": true,
   "new_install_improv_wait_time": 0,
   "builds": [
@@ -8,19 +8,19 @@
       "chipFamily": "ESP32",
       "parts": [
         {
-          "path": "061-bootloader.bin",
+          "path": "062-bootloader.bin",
           "offset": 4096
         },
         {
-          "path": "061-partitions.bin",
+          "path": "062-partitions.bin",
           "offset": 32768
         },
         {
-          "path": "061-boot_app0.bin",
+          "path": "062-boot_app0.bin",
           "offset": 57344
         },
         {
-          "path": "061-firmware.bin",
+          "path": "062-firmware.bin",
           "offset": 65536
         }
       ]

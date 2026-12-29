@@ -1,6 +1,6 @@
-SegmentCrew 0.6.1-beta   |   ESP32 / crew_ili9341
+SegmentCrew 0.6.2-beta   |   ESP32 / crew_ili9341
 Source and build instructions
-https://github.com/pcupit/SegmentCrew/tree/3b7553962abef7f67a4677bb9bf00ac47fe82353
+https://github.com/pcupit/SegmentCrew/tree/f0eb40a04daba88a5db16985d406afe4e332035f
 
 Build and relink with the complete project source above. From a clean
 checkout without local settings, use PlatformIO Core 6.2.0 and run
