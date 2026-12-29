@@ -1,12 +1,12 @@
-# SegmentCrew · v0.6.1-beta
+# SegmentCrew · v0.6.2-beta
 
 A crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the clock every minute. Runs on the 4 MB ESP32-2432S028 / HW-458 dual-USB Cheap Yellow Display with an ILI9341-compatible panel.
 
 **[Install SegmentCrew from your browser →](https://pcupit.github.io/SegmentCrew/)**
 
-Use desktop Chrome or Edge and a USB data cable. The installer is for the 4 MB dual-USB ILI9341 board above. It replaces the current firmware. [Back up first](#usb-and-first-flash) if you want to keep it. Select only the CYD and leave **Erase device** unchecked. After installation, use [phone setup](#add-wi-fi-from-a-phone) to join 2.4 GHz Wi-Fi. The public build contains no network credentials.
+Use desktop Chrome or Edge and a USB data cable. The installer is for the 4 MB dual-USB ILI9341 board above. It replaces the current firmware. [Back up first](#usb-and-first-flash) if you want to keep it. Select only the CYD and leave **Erase device** unchecked. After installation, close the dialog and [configure Wi-Fi over USB](https://pcupit.github.io/SegmentCrew/wifi.html) or use [phone setup](#add-wi-fi-from-a-phone). The public build contains no network credentials.
 
-**New in v0.6.1-beta** · [Automatic time zone detection](#automatic-time-zone-detection) and a ten-second startup screen showing the firmware version, Wi-Fi connection, time sync and time zone source.
+**New in v0.6.2-beta** · [Configure up to eight networks over USB](#configure-wi-fi-over-usb) without rebuilding. The clock includes [automatic time zone detection](#automatic-time-zone-detection) and a ten-second startup screen showing the firmware version, Wi-Fi connection, time sync and time zone source.
 
 **20:59 → 21:00** · A 24-second software rendering using the clock’s C++ animation code.
 
@@ -20,6 +20,16 @@ https://github.com/user-attachments/assets/ad25279e-2de2-401a-99f7-69cb9bb45ae7
 
 Beta limitations include panel variations, occasional worker overlap and experimental BLE provisioning. The original code is [MIT licensed](LICENSE). See [third-party notices](THIRD_PARTY.md).
 
+## Configure Wi-Fi over USB
+
+1. [Install v0.6.2-beta](https://pcupit.github.io/SegmentCrew/) once if you have an older version. Leave **Erase device** unchecked. Close the install dialog and any serial monitor. Leave the clock running normally on USB.
+2. Open [Configure Wi-Fi](https://pcupit.github.io/SegmentCrew/wifi.html) in desktop Chrome or Edge. Add up to eight visible 2.4 GHz networks in priority order or import a private file matching [wifi.example.json](wifi.example.json). Select **Open network** only for networks without passwords.
+3. Click **Save to clock** and choose the same CYD serial port. The page waits for a SegmentCrew response before sending the list. On success the clock restarts. Check for a green Wi-Fi icon and the correct time. You can return to this page later without reinstalling.
+
+By default the new entries come first, matching names are updated and other saved networks follow. If the combined list exceeds eight, nothing is saved. To remove old entries, enter the complete list and select **Replace**. USB and Bluetooth share these eight slots. Compiled defaults on custom builds stay separate. Networks can be entered while away from them, so a successful save confirms storage only.
+
+The setup page processes the file locally and sends credentials over the selected USB cable. It does not upload them to GitHub, save them in browser storage or read passwords from the clock. USB data and the board’s flash are unencrypted. Use a trusted computer and board. Anyone with serial access can replace the saved list. Keep local files and flash backups private.
+
 ## Add Wi-Fi from a phone
 
 Install the Bluetooth-capable crew firmware once per CYD by USB. After that, adding or changing a network needs only the clock and a phone.
@@ -30,7 +40,7 @@ Install the Bluetooth-capable crew firmware once per CYD by USB. After that, add
 4. Choose an available 2.4 GHz network and enter its password in the app. Wait for **Wi-Fi saved** and automatic restart. A successful Wi-Fi connection is required to save the profile. The clock then gets time from NTP as usual.
 5. Repeat for another network or another clock. Press BOOT briefly on the QR screen to cancel. On failure or timeout the clock returns to normal operation. To retry, start again with a fresh QR code.
 
-Normal clock mode does not advertise Bluetooth. Setup uses Espressif Security 1 with a random proof of possession. The eight most recently verified phone profiles are stored in local ESP32 NVS, newest first. Adding a ninth replaces the oldest phone profile. Reusing an SSID updates its password. Phone entries take priority over matching JSON entries. The clocks do not share profiles. A normal USB update preserves NVS. Treat the device and flash dumps as private because this project does not enable flash encryption.
+Normal clock mode does not advertise Bluetooth. Setup uses Espressif Security 1 with a random proof of possession. Up to eight USB and phone profiles are stored in local ESP32 NVS. Phone setup moves the verified entry to the front. Adding a ninth by phone replaces the last saved profile. Reusing an SSID updates its password. Phone entries take priority over matching JSON entries. The clocks do not share profiles. A normal USB update preserves NVS. Treat the device and flash dumps as private because this project does not enable flash encryption.
 
 The Bluetooth build uses crew_partitions.csv to combine the two original app slots for a larger USB-installed application. NVS and filesystem offsets are unchanged. No OTA update slot is available. Use the full upload command in deploy.sh when moving between firmware layouts.
 
