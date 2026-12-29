@@ -271,7 +271,7 @@ void setup() {
     buffered=strip.createSprite(320,band)!=nullptr;
     paint(scene::format(0,0),true,-crew::lead-1);
     header(readout::Line{});
-    Serial.printf("Segment Crew BLE-capable ILI9341 strip=%s\n",buffered?"ready":"fallback");
+    Serial.printf("Segment Crew BLE-capable " PANEL_NAME " strip=%s\n",buffered?"ready":"fallback");
     reportHeap();
     network::start(&phone::profiles);
 }
