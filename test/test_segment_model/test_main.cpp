@@ -1,3 +1,4 @@
+#include "../../src/UsbWifi.hpp"
 #include <unity.h>
 #include "ClockFace.hpp"
 #include "Demo.hpp"
@@ -341,8 +342,58 @@ void lookupRetries() {
     TEST_ASSERT_TRUE(job.start(1200051));
 }
 
+void usbSetup() {
+    usbwifi::Session session;
+    phone::Profiles saved{}, written{};
+    saved.remember({"Old","test-password"});
+    unsigned writes=0;
+    auto send=[&](const char *line) {
+        return session.command(line,saved,[&](const phone::Profiles &list){
+            written=list;
+            ++writes;
+            return true;
+        });
+    };
+    TEST_ASSERT_NULL(send("SCW1 SAVE"));
+    TEST_ASSERT_EQUAL_STRING("SCW1 READY",send("SCW1 HELLO"));
+    TEST_ASSERT_EQUAL_STRING("SCW1 OK",send("SCW1 BEGIN M2"));
+    TEST_ASSERT_EQUAL_STRING("SCW1 OK",send("SCW1 ADD 436166c3a9:3132333435363738"));
+    TEST_ASSERT_EQUAL_STRING("SCW1 OK",send("SCW1 ADD 46726565:"));
+    TEST_ASSERT_EQUAL_STRING("SCW1 SAVED",send("SCW1 SAVE"));
+    TEST_ASSERT_EQUAL(3,written.count);
+    TEST_ASSERT_EQUAL_STRING("Café",written.entries[0].ssid);
+    TEST_ASSERT_EQUAL_STRING("12345678",written.entries[0].password);
+    TEST_ASSERT_EQUAL_STRING("Free",written.entries[1].ssid);
+    TEST_ASSERT_EQUAL_STRING("Old",written.entries[2].ssid);
+    send("SCW1 HELLO"); send("SCW1 BEGIN R1"); send("SCW1 ADD 41:");
+    TEST_ASSERT_EQUAL_STRING("SCW1 SAVED",send("SCW1 SAVE"));
+    TEST_ASSERT_EQUAL(1,written.count);
+    send("SCW1 HELLO"); send("SCW1 BEGIN M2"); send("SCW1 ADD 41:");
+    TEST_ASSERT_EQUAL_STRING("SCW1 INVALID",send("SCW1 ADD 41:"));
+    TEST_ASSERT_NULL(send("SCW1 SAVE"));
+    for(auto bad:{"SCW1 ADD 00:","SCW1 ADD 41:31","SCW1 ADD :","SCW1 ADD 0:","SCW1 ADD xx:"}) {
+        send("SCW1 HELLO"); send("SCW1 BEGIN M1");
+        TEST_ASSERT_EQUAL_STRING("SCW1 INVALID",send(bad));
+    }
+    send("SCW1 HELLO"); send("SCW1 BEGIN R2"); send("SCW1 ADD 41:");
+    TEST_ASSERT_EQUAL_STRING("SCW1 INVALID",send("SCW1 SAVE"));
+    for(char c='1';c<='7';++c) {
+        phone::Entry e={"test0","sample-key"};
+        e.ssid[4]=c;
+        saved.remember(e);
+    }
+    send("SCW1 HELLO"); send("SCW1 BEGIN M1"); send("SCW1 ADD 41:");
+    TEST_ASSERT_EQUAL_STRING("SCW1 FULL",send("SCW1 SAVE"));
+    TEST_ASSERT_EQUAL(2,writes);
+    send("SCW1 HELLO"); send("SCW1 BEGIN M1"); send("SCW1 ADD 4f6c64:");
+    TEST_ASSERT_EQUAL_STRING("SCW1 SAVED",send("SCW1 SAVE"));
+    TEST_ASSERT_EQUAL(8,written.count);
+    TEST_ASSERT_EQUAL_STRING("",written.entries[0].password);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(usbSetup);
     RUN_TEST(automaticOffsets);
     RUN_TEST(lookupRetries);
     RUN_TEST(outlinedClock);
