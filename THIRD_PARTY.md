@@ -8,3 +8,5 @@ The MIT license covers original SegmentCrew material. This source distribution d
 - [PlatformIO](https://github.com/platformio/platformio-core) and [Espressif32](https://github.com/platformio/platform-espressif32) are external build tools.
 
 Before distributing compiled firmware, review the exact linked components for notice, source availability and relinking obligations. Never distribute a configured image or flash dump.
+
+- The generated UTC offset schedules in include/ZoneData.hpp use the public-domain [IANA time zone database](https://www.iana.org/time-zones). The generator records the data version in the file.

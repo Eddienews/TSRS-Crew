@@ -1,18 +1,16 @@
+# SegmentCrew · v0.6.1-beta
+
+A crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the clock every minute. Runs on the 4 MB ESP32-2432S028 / HW-458 dual-USB Cheap Yellow Display with an ILI9341-compatible panel.
+
+**New in v0.6.1-beta** · [Automatic time zone detection](#automatic-time-zone-detection) and a ten-second startup screen showing the firmware version, Wi-Fi connection, time sync and time zone source.
+
 **20:59 → 21:00** · A 24-second software rendering using the clock’s C++ animation code.
-
-Linux setup after cloning — run `chmod +x deploy.sh tools/test-deploy.sh` once in the project directory.
-
-
 
 https://github.com/user-attachments/assets/ad25279e-2de2-401a-99f7-69cb9bb45ae7
 
-# SegmentCrew · beta
-
-A crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the clock every minute. Runs on the 4 MB ESP32-2432S028 / HW-458 dual-USB Cheap Yellow Display with an ILI9341-compatible panel. Uses Sydney time with daylight saving.
-
 ## Getting started
 
-1. Follow [Linux build](#linux-build) and [USB and first flash](#usb-and-first-flash). Back up the board before replacing its firmware.
+1. On Linux, run `chmod +x deploy.sh tools/test-deploy.sh` once after cloning. Follow [Linux build](#linux-build) and [USB and first flash](#usb-and-first-flash). Back up the board before replacing its firmware.
 2. Use [phone setup](#add-wi-fi-from-a-phone) or the optional private JSON file. A 2.4 GHz network with NTP access is required for initial time sync.
 3. For later uploads, pair the board with deploy.sh as described below.
 
@@ -51,7 +49,7 @@ The script accepts one matching 1A86:7523 adapter and checks the ESP32 MAC again
 
 ## Live crew display
 
-The top row shows white 24-hour Sydney time and date in `hh:mm:ss` and `dd/mm/yyyy` format, including during animations. Large digits use white segments with a green outline and a matching blinking colon. The 28 pieces use the [reference layout](docs/display-reference.svg). One Arduino task owns the display and reuses a single strip buffer for the header and crew. No full frame buffer, SD card or touch setup is needed.
+The top row shows white 24-hour local time and date (`hh:mm:ss` and `dd/mm/yyyy` by default), including during animations. Large digits use white segments with a green outline and a matching blinking colon. The 28 pieces use the [reference layout](docs/display-reference.svg). One Arduino task owns the display and reuses a single strip buffer for the header and crew. No full frame buffer, SD card or touch setup is needed.
 
 Workers enter in staggered groups from second 50, or as early as second 47 for six or more workers. The scheduler compares arrival times from both sides, prioritizes early pickups and penalizes close crossings. Random preferences keep the paths varied. Each changed segment position has a worker. The scheduler pairs nearby removals and additions across all four digits. Nearby pairs use adjacent ladders, climb to a shared rung height and pass the bar horizontally three seconds before the minute. Longer transfers and pairs without ladder clearance meet on the floor. Unpaired additions arrive with stock. Surplus removals come down after the minute changes. The target mask takes effect at second 00. At second 02 workers start leaving through the nearest edge, closest first. They walk at the same speed, 600 ms apart on each side. When both sides are in use the right queue starts 300 ms later. The animation ends when the last worker clears the screen.
 
@@ -90,13 +88,37 @@ Edit **wifi.local.json** in the project root. For a fresh checkout only, copy wi
 
 Save the list and run `./deploy.sh` with one paired clock plugged in. Editing the JSON defaults requires a new upload. For changes without uploading use phone setup above. Both `pio run` and the deployment script use tools/wifi_config.py to generate a private header inside .pio. An absent file or an empty array selects offline mode if no phone profiles are saved. Invalid entries stop the build without printing their contents. Keep the JSON, generated headers, binaries and backups private. Each configured image embeds all credentials.
 
-Use visible 2.4 GHz networks with internet access. With a single entry the clock connects directly. With multiple entries it scans asynchronously and tries visible matches in priority order, phone profiles first and then the JSON list. Each attempt has a 15-second timeout. After exhausting the list or losing a connection, it waits 30 seconds before searching again. The clock stays on a working association, even if a higher-priority network appears. There is no captive portal login or automatic timezone change. It keeps Sydney time everywhere. An empty password denotes an open network.
+Use visible 2.4 GHz networks with internet access. With a single entry the clock connects directly. With multiple entries it scans asynchronously and tries visible matches in priority order, phone profiles first and then the JSON list. Each attempt has a 15-second timeout. After exhausting the list or losing a connection, it waits 30 seconds before searching again. The clock stays on a working association, even if a higher-priority network appears. There is no captive portal login. An empty password denotes an open network.
 
 The upper-right Wi-Fi symbol pulses amber while scanning or joining, turns green after DHCP, flashes white for 1.2 seconds after a successful time update, and turns slate gray when offline or waiting to retry. Green indicates a local connection. The time and date remain dashed until the first successful NTP reply.
 
+## Automatic time zone detection
+
+**Connect the clock to Wi-Fi and leave `timezone` out of your configuration for automatic detection.** The crew clock shows which source it used during startup. It checks these options in order.
+
+| Startup message | How the clock chooses local time |
+| --- | --- |
+| Time zone from JSON | A `timezone` rule in `clock.local.json` takes priority. The clock skips the location request. |
+| Time zone from Wi-Fi | After NTP sets the clock, the ESP32 asks [ipwho.is](https://ipwhois.io/documentation) over HTTPS for the time zone associated with its public IP address. |
+| Time zone fallback | If the lookup fails or returns an unknown zone, the clock uses Australia/Sydney, including daylight saving. |
+
+NTP supplies the time. The zone determines the local hour and date. The clock needs an initial NTP reply after each power-up, even with a manual zone. If the screen says **Checking Wi-Fi zone**, Sydney is provisional. The clock switches to the normal display after ten seconds and finishes the lookup in the background.
+
+The clock retries failed lookups after ten minutes and checks again when it reconnects. It does not save the detected zone across restarts. Once synchronized, it keeps ticking through Wi-Fi outages. Regular ten-minute NTP updates are independent of the zone lookup.
+
+**Privacy and accuracy.** The lookup service sees your public IP. The request contains no Wi-Fi name, password or board identifier. VPNs, mobile providers and ISP routing can place you in the wrong zone. Set a manual zone below to correct it or disable the lookup.
+
+The firmware uses [local transition data](include/ZoneData.hpp) for 598 IANA zone names, including daylight-saving changes. The table covers 2024 through the signed 32-bit time limit in January 2038. To refresh it after rule changes, run `python3 tools/generate-zones.py` on Linux with Python 3.9+ and current system tzdata, then rebuild. Normal builds use the included table.
+
 ## Time zone, NTP and date format
 
-The clock defaults to Sydney time (`AEST-10AEDT,M10.1.0/2,M4.1.0/3`), public NTP servers and `dd/mm/yyyy` dates. To change any of these, copy **clock.example.json** to **clock.local.json** in the project root and edit it. The file is git-ignored.
+Create `clock.local.json` beside `platformio.ini` and rebuild and upload after editing. Git ignores this file. All three settings are optional. For example, this keeps automatic detection and changes only the date format.
+
+```json
+{ "dateformat": "iso" }
+```
+
+To lock the clock to Stockholm time, copy [clock.example.json](clock.example.json) to `clock.local.json`. Remove the `timezone` entry to restore automatic detection.
 
 ```json
 {
@@ -119,7 +141,9 @@ Common `timezone` examples:
 
 These examples use current time-zone rules; daylight-saving rules may need updating if local laws change.
 
-All keys are optional and independent. `timezone` is a [POSIX TZ string](https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html): the example is Swedish time, CET (UTC+1) with CEST daylight saving from the last Sunday in March to the last Sunday in October. A fixed offset needs no rules, for example `"UTC0"` or `"CET-1"`. `ntp` is a hostname or IP address of your preferred NTP server, used before the built-in fallbacks — a router or NAS that serves NTP works too. `dateformat` is `dmy` (`dd/mm/yyyy`, the default), `mdy` (`mm/dd/yyyy`) or `iso` (`yyyy-mm-dd`). Invalid entries stop the build. Changing the file requires a new upload; settings apply when the clock next connects and synchronizes, and the serial log prints `Time local` followed by the configured local time and date.
+- `timezone` accepts a [POSIX TZ rule](https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html). Use a fixed offset such as `UTC0` or supply both daylight-saving transitions in month.week.weekday form as shown above. The build checks syntax. Use the POSIX rule from the table, not an IANA name like `Europe/Stockholm`.
+- `ntp` sets the first time server by hostname or IPv4 address. The default is `au.pool.ntp.org`, with `pool.ntp.org` and `time.google.com` as backups.
+- `dateformat` accepts `dmy` (dd/mm/yyyy, default), `mdy` (mm/dd/yyyy) or `iso` (yyyy-mm-dd).
 
 For host tests run `python3 tools/test-wifi.py`, `tools/test-deploy.sh` and `pio test -e native`. To check the periodic sync, monitor at 115200 baud and look for a second time synchronization message about ten minutes after the first.
 
@@ -154,5 +178,5 @@ pio run -e crew_ili9341 -t upload --upload-port "$PORT"
 pio device monitor --port "$PORT" --baud 115200
 ```
 
-For the live build, confirm a DHCP address and the NTP confirmation on serial. Compare the displayed hour and minute with Sydney local time. Check blinking and at least one minute change.
+For the live build, confirm a DHCP address and the NTP confirmation on serial. Compare the displayed hour and minute with the expected local time. Check blinking and at least one minute change.
 
