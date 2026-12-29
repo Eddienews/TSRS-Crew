@@ -7,6 +7,7 @@
 #include "LiveTime.hpp"
 #include "Readout.hpp"
 #include "PhoneSetup.hpp"
+#include "UsbWifi.hpp"
 
 namespace {
 using scene::Point;
@@ -190,7 +191,7 @@ Face faceAt(time_t epoch) {
 }
 
 // Keep the network and the BOOT button responsive throughout startup.
-constexpr char version[]="v0.6.1-beta";
+constexpr char version[]="v0.6.2-beta";
 constexpr uint32_t splashMs=10000;
 uint32_t started;
 bool starting=true;
@@ -355,6 +356,7 @@ void loop() {
         return;
     }
     phone::button();
+    usbwifi::tick();
     network::tick(millis());
     tick();
     delay(3);
