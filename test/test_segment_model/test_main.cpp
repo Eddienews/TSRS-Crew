@@ -3,6 +3,7 @@
 #include "Demo.hpp"
 #include "Crew.hpp"
 #include "Readout.hpp"
+#include "Zones.hpp"
 #include <stdlib.h>
 #include <initializer_list>
 using namespace scene;
@@ -307,8 +308,43 @@ void headerFormat() {
     TEST_ASSERT_EQUAL_STRING("01/01/2025",line.date);
 }
 
+void automaticOffsets() {
+    TEST_ASSERT_NULL(zones::find("Australia/Unknown"));
+    TEST_ASSERT_NULL(zones::find(nullptr));
+    const auto syd=zones::find("Australia/Sydney");
+    TEST_ASSERT_NOT_NULL(syd);
+    TEST_ASSERT_EQUAL(39600,zones::offset(*syd,1775318399));
+    TEST_ASSERT_EQUAL(36000,zones::offset(*syd,1775318400));
+    TEST_ASSERT_EQUAL(36000,zones::offset(*syd,1791043199));
+    TEST_ASSERT_EQUAL(39600,zones::offset(*syd,1791043200));
+    TEST_ASSERT_EQUAL(36000,zones::offset(*zones::find("Australia/Brisbane"),1791043200));
+    TEST_ASSERT_EQUAL(20700,zones::offset(*zones::find("Asia/Kathmandu"),1791043200));
+    TEST_ASSERT_EQUAL(-18000,zones::offset(*zones::find("America/New_York"),1772953199));
+    TEST_ASSERT_EQUAL(-14400,zones::offset(*zones::find("America/New_York"),1772953200));
+}
+
+void lookupRetries() {
+    zones::Lookup job;
+    TEST_ASSERT_FALSE(job.start(0));
+    job.connect();
+    TEST_ASSERT_TRUE(job.start(10));
+    TEST_ASSERT_FALSE(job.start(20));
+    job.connect();
+    TEST_ASSERT_FALSE(job.finish(true)); // Reply belongs to previous connection
+    TEST_ASSERT_TRUE(job.start(50));
+    TEST_ASSERT_FALSE(job.finish(false));
+    TEST_ASSERT_FALSE(job.start(600049));
+    TEST_ASSERT_TRUE(job.start(600050));
+    TEST_ASSERT_TRUE(job.finish(true));
+    TEST_ASSERT_FALSE(job.start(1200050));
+    job.connect();
+    TEST_ASSERT_TRUE(job.start(1200051));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(automaticOffsets);
+    RUN_TEST(lookupRetries);
     RUN_TEST(outlinedClock);
     RUN_TEST(headerFormat);
     RUN_TEST(staggeredExits);
