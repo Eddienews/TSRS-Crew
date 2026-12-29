@@ -2,13 +2,17 @@
 
 A crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the clock every minute. Runs on the 4 MB ESP32-2432S028 / HW-458 dual-USB Cheap Yellow Display with an ILI9341-compatible panel.
 
+**[Install SegmentCrew from your browser →](https://pcupit.github.io/SegmentCrew/)**
+
+Use desktop Chrome or Edge and a USB data cable. The installer is for the 4 MB dual-USB ILI9341 board above. It replaces the current firmware. [Back up first](#usb-and-first-flash) if you want to keep it. Select only the CYD and leave **Erase device** unchecked. After installation, use [phone setup](#add-wi-fi-from-a-phone) to join 2.4 GHz Wi-Fi. The public build contains no network credentials.
+
 **New in v0.6.1-beta** · [Automatic time zone detection](#automatic-time-zone-detection) and a ten-second startup screen showing the firmware version, Wi-Fi connection, time sync and time zone source.
 
 **20:59 → 21:00** · A 24-second software rendering using the clock’s C++ animation code.
 
 https://github.com/user-attachments/assets/ad25279e-2de2-401a-99f7-69cb9bb45ae7
 
-## Getting started
+## Building from source
 
 1. On Linux, run `chmod +x deploy.sh tools/test-deploy.sh` once after cloning. Follow [Linux build](#linux-build) and [USB and first flash](#usb-and-first-flash). Back up the board before replacing its firmware.
 2. Use [phone setup](#add-wi-fi-from-a-phone) or the optional private JSON file. A 2.4 GHz network with NTP access is required for initial time sync.
