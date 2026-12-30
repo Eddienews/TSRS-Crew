@@ -5,6 +5,13 @@
 namespace scene {
 // First Sunday in October at 02:00 standard until first Sunday in April at 03:00 daylight.
 constexpr char sydney[] = "AEST-10AEDT,M10.1.0/2,M4.1.0/3";
+// 12-hour faces leave the tens place empty before ten o'clock.
+inline Face format12(unsigned hour, unsigned minute) {
+    unsigned h=hour%12 ? hour%12 : 12;
+    Face face=format(h,minute);
+    if(h<10) face.digits[0]=0;
+    return face;
+}
 struct Reading {
     Face face;
     bool dots;

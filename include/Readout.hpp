@@ -9,11 +9,15 @@ struct Line {
     char clock[9] = "--:--:--";
     char date[11] = "--/--/----";
     void set(const tm &local) {
-        strftime(clock,sizeof(clock),"%H:%M:%S",&local);
         unsigned fmt=0;
 #ifdef ARDUINO
         fmt=clockcfg::dateformat;
 #endif
+        set(local,fmt,false);
+    }
+    // The header has digits only, so a 12-hour reading carries no AM or PM.
+    void set(const tm &local,unsigned fmt,bool twelveHour) {
+        strftime(clock,sizeof(clock),twelveHour?"%I:%M:%S":"%H:%M:%S",&local);
         if(fmt==2) strftime(date,sizeof(date),"%Y-%m-%d",&local);
         else if(fmt==1) strftime(date,sizeof(date),"%m/%d/%Y",&local);
         else strftime(date,sizeof(date),"%d/%m/%Y",&local);

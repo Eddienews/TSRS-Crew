@@ -6,6 +6,7 @@
 #include "Readout.hpp"
 #include "Zones.hpp"
 #include "Brightness.hpp"
+#include "MenuModel.hpp"
 #include <stdlib.h>
 #include <initializer_list>
 using namespace scene;
@@ -428,10 +429,85 @@ void nightBacklight() {
     }
 }
 
+void touchMenu() {
+    using namespace menu;
+    TEST_ASSERT_EQUAL(None,hit(160,20));
+    TEST_ASSERT_EQUAL(Hours,hit(0,40));
+    TEST_ASSERT_EQUAL(Hours,hit(319,89));
+    TEST_ASSERT_EQUAL(Date,hit(160,90));
+    TEST_ASSERT_EQUAL(Light,hit(160,189));
+    TEST_ASSERT_EQUAL(Done,hit(160,190));
+    TEST_ASSERT_EQUAL(Done,hit(5,239));
+    TEST_ASSERT_EQUAL(None,hit(320,100));
+    Settings s;
+    TEST_ASSERT_EQUAL_STRING("24-hour",value(s,Hours));
+    for(Target row : {Hours,Date,Light}) {
+        int cycle=row==Hours?2:3;
+        Settings start=s;
+        for(int i=0;i<cycle;++i) {
+            advance(s,row);
+            TEST_ASSERT_TRUE(valid(s));
+            TEST_ASSERT_EQUAL(i==cycle-1,same(s,start));
+        }
+    }
+    advance(s,Done);
+    TEST_ASSERT_TRUE(same(s,Settings{}));
+    Settings bad;
+    bad.date=3;
+    TEST_ASSERT_FALSE(valid(bad));
+
+    // Either axis may run backwards, and the channels may be exchanged.
+    touchmap::Calibration plain{200,3700,240,3800,false};
+    TEST_ASSERT_EQUAL(0,touchmap::screen(200,240,plain).x);
+    TEST_ASSERT_EQUAL(319,touchmap::screen(3700,3800,plain).x);
+    TEST_ASSERT_EQUAL(239,touchmap::screen(3700,3800,plain).y);
+    TEST_ASSERT_EQUAL(0,touchmap::screen(50,4095,plain).x);
+    TEST_ASSERT_EQUAL(239,touchmap::screen(50,4095,plain).y);
+    touchmap::Calibration turned{3700,200,240,3800,true};
+    TEST_ASSERT_EQUAL(0,touchmap::screen(240,3700,turned).x);
+    TEST_ASSERT_EQUAL(0,touchmap::screen(240,3700,turned).y);
+    TEST_ASSERT_EQUAL(319,touchmap::screen(3800,200,turned).x);
+    TEST_ASSERT_EQUAL(239,touchmap::screen(3800,200,turned).y);
+}
+
+void twelveHour() {
+    TEST_ASSERT_EQUAL(masks[1],format12(0,5).digits[0]);
+    TEST_ASSERT_EQUAL(masks[2],format12(0,5).digits[1]);
+    TEST_ASSERT_EQUAL(masks[1],format12(12,0).digits[0]);
+    TEST_ASSERT_EQUAL(0,format12(13,0).digits[0]);
+    TEST_ASSERT_EQUAL(masks[1],format12(13,0).digits[1]);
+    TEST_ASSERT_EQUAL(0,format12(9,59).digits[0]);
+    TEST_ASSERT_EQUAL(masks[1],format12(22,0).digits[0]);
+    // The crew copes with an empty tens place through a whole day.
+    for(int m=0;m<1440;++m) {
+        int n=(m+1)%1440;
+        checkShift(format12(m/60,m%60),format12(n/60,n%60),m);
+    }
+    readout::Line line;
+    tm t{};
+    t.tm_year=124;
+    t.tm_mon=1;
+    t.tm_mday=29;
+    t.tm_hour=15;
+    t.tm_min=5;
+    t.tm_sec=7;
+    line.set(t,1,true);
+    TEST_ASSERT_EQUAL_STRING("03:05:07",line.clock);
+    TEST_ASSERT_EQUAL_STRING("02/29/2024",line.date);
+    t.tm_hour=0;
+    line.set(t,2,true);
+    TEST_ASSERT_EQUAL_STRING("12:05:07",line.clock);
+    TEST_ASSERT_EQUAL_STRING("2024-02-29",line.date);
+    line.set(t,0,false);
+    TEST_ASSERT_EQUAL_STRING("00:05:07",line.clock);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(usbSetup);
     RUN_TEST(nightBacklight);
+    RUN_TEST(touchMenu);
+    RUN_TEST(twelveHour);
     RUN_TEST(automaticOffsets);
     RUN_TEST(lookupRetries);
     RUN_TEST(outlinedClock);

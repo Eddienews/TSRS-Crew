@@ -14,6 +14,12 @@
 #ifdef CREW_AUTO_LIGHT
 #include "Backlight.hpp"
 #endif
+#ifdef CREW_TOUCH_MENU
+#ifndef CREW_AUTO_LIGHT
+#error "CREW_TOUCH_MENU needs CREW_AUTO_LIGHT for its Light setting"
+#endif
+#include "Menu.hpp"
+#endif
 
 namespace {
 using scene::Point;
@@ -193,6 +199,9 @@ void paint(Face face,bool dots,int t) {
 Face faceAt(time_t epoch) {
     tm local{};
     autozone::localTime(epoch,local);
+#ifdef CREW_TOUCH_MENU
+    if(settings::now.twelveHour) return scene::format12(local.tm_hour,local.tm_min);
+#endif
     return scene::format(local.tm_hour,local.tm_min);
 }
 
@@ -201,6 +210,7 @@ constexpr char version[]="v0.6.2-beta";
 constexpr uint32_t splashMs=10000;
 uint32_t started;
 bool starting=true;
+bool redrawIcon=false, redrawClock=false; // Set when another screen gives the display back.
 
 void startup() {
     started=millis();
@@ -269,6 +279,10 @@ void tick() {
     bool second=live::next(network::state==network::Connected,local);
     if(splash()) return;
     static uint16_t lastIcon=0;
+    if(redrawIcon) {
+        lastIcon=0;
+        redrawIcon=false;
+    }
     uint16_t color=iconColor();
     if(color!=lastIcon) {
         wifiIcon(lcd,color);
@@ -283,9 +297,10 @@ void tick() {
     int phase=int(tv.tv_sec%60)*1000+tv.tv_usec/1000;
     bool dots=tv.tv_sec%2==0;
     static time_t prepared=0;
-    if(autozone::changed) {
+    if(autozone::changed || redrawClock) {
         prepared=deadline=0;
         shown=-1;
+        redrawClock=false;
     }
     bool changed=minute!=shown;
     if(second || changed) {
@@ -293,7 +308,11 @@ void tick() {
         tm here{};
         autozone::localTime(tv.tv_sec,here);
         readout::Line line;
+#ifdef CREW_TOUCH_MENU
+        line.set(here,settings::now.date,settings::now.twelveHour);
+#else
         line.set(here);
+#endif
         header(line);
         if(changed) Serial.printf("Time local %s %s\n",line.clock,line.date);
     }
@@ -334,6 +353,19 @@ void tick() {
         colon(lcd,0,240,dots);
     }
 }
+
+#ifdef CREW_TOUCH_MENU
+// The menu drew over everything. Put back the idle screen and let tick()
+// rebuild the time with the new choices.
+void restoreClock() {
+    lcd.fillScreen(dark);
+    if(!live::synced.load()) {
+        paint(scene::format(0,0),true,-crew::lead-1);
+        header(readout::Line{});
+    }
+    redrawIcon=redrawClock=true;
+}
+#endif
 }
 
 void setup() {
@@ -368,6 +400,10 @@ void setup() {
 #ifdef CREW_AUTO_LIGHT
     backlight::begin();
 #endif
+#ifdef CREW_TOUCH_MENU
+    settings::load();
+    touch::begin();
+#endif
     reportHeap();
     network::start(&phone::profiles);
 }
@@ -383,6 +419,19 @@ void loop() {
     network::tick(millis());
 #ifdef CREW_AUTO_LIGHT
     backlight::tick(millis());
+#endif
+#ifdef CREW_TOUCH_MENU
+    backlight::mode=settings::now.light;
+    switch(menu::tick(lcd,millis(),!starting)) {
+    case menu::Open:
+        delay(3);
+        return;
+    case menu::JustClosed:
+        restoreClock();
+        break;
+    default:
+        break;
+    }
 #endif
     tick();
     delay(3);
