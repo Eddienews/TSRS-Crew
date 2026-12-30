@@ -1,4 +1,7 @@
 """Generate a private firmware header without exposing credentials in compiler flags."""
+import base64
+import binascii
+import hashlib
 import json
 import os
 import re
@@ -114,6 +117,37 @@ def generate_clock(source, target):
     write_if_changed(target, ("\n".join(rows) + "\n").encode())
 
 
+# SubjectPublicKeyInfo for an uncompressed P-256 point: fixed header, 65-byte key.
+_p256 = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
+
+
+def load_update_key(path):
+    """Return the DER public key that update signatures are checked against, or b""."""
+    if not path.exists():
+        return b""
+    lines = path.read_text(encoding="ascii", errors="replace").split()
+    body = "".join(line for line in lines if "-----" not in line and line not in ("PUBLIC", "KEY"))
+    if "PRIVATE" in lines:
+        raise ValueError("Expected a public key. Never build a private key into firmware")
+    try:
+        der = base64.b64decode(body, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("Expected a PEM public key") from None
+    if len(der) != len(_p256) + 64 or not der.startswith(_p256):
+        raise ValueError("Expected a P-256 public key")
+    return der
+
+
+def generate_update_key(source, target):
+    der = load_update_key(source)
+    rows = ["#pragma once", "namespace updatekey {",
+            "// Empty means updates are accepted on their checksum alone.",
+            "constexpr unsigned char der[] = {%s};" % (", ".join(str(b) for b in der) or "0"),
+            "constexpr unsigned size = %d;" % len(der), "}"]
+    write_if_changed(target, ("\n".join(rows) + "\n").encode())
+    return hashlib.sha256(der).hexdigest()[:16] if der else None
+
+
 if "Import" in globals():
     Import("env")
     root = Path(env.subst("$PROJECT_DIR"))
@@ -128,4 +162,12 @@ if "Import" in globals():
     except ValueError as exc:
         print(f"clock.local.json: {exc}")
         env.Exit(1)
+    try:
+        key = root / env.GetProjectOption("custom_update_key", "update-key.pub.pem")
+        mark = generate_update_key(key, out / "UpdateKey.hpp")
+    except ValueError as exc:
+        print(f"update key: {exc}")
+        env.Exit(1)
+    print(f"Updates: signature required, key {mark}" if mark else
+          "Updates: NOT SIGNED (no update key found)")
     env.Append(CPPPATH=[str(out)])

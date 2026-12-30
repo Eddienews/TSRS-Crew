@@ -527,7 +527,8 @@ void setup() {
     touch::begin();
     alarmclock::begin();
     menu::about=update::running=version;
-    Serial.printf("Running from %s\n",esp_ota_get_running_partition()->label);
+    Serial.printf("Running from %s, updates %s\n",esp_ota_get_running_partition()->label,
+                  !update::source ? "off" : updatekey::size ? "signed" : "unsigned");
 #endif
     reportHeap();
     network::start(&phone::profiles);

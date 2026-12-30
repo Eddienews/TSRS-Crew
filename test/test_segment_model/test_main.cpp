@@ -702,6 +702,30 @@ void wifiUpdates() {
     TEST_ASSERT_FALSE(digest("zf987411c52dc1394bc6b3c2e75f2a80ef3471c1a29ed3f544bfa2d9c1c0e951",sum));
     TEST_ASSERT_FALSE(digest(nullptr,sum));
 
+    // The signed text matches tools/sign-update.py, whatever the hex case was.
+    char text[128];
+    TEST_ASSERT_TRUE(digest("8F987411C52DC1394BC6B3C2E75F2A80EF3471C1A29ED3F544BFA2D9C1C0E951",sum));
+    size_t size=message("0.7.1",sum,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("crew-update-v1\n0.7.1\n"
+        "8f987411c52dc1394bc6b3c2e75f2a80ef3471c1a29ed3f544bfa2d9c1c0e951\n",text);
+    TEST_ASSERT_EQUAL(strlen(text),size);
+    TEST_ASSERT_EQUAL(0,message("0.7.1\nextra",sum,text,sizeof(text)));
+    TEST_ASSERT_EQUAL(0,message("",sum,text,sizeof(text)));
+    TEST_ASSERT_EQUAL(0,message(nullptr,sum,text,sizeof(text)));
+    TEST_ASSERT_EQUAL(0,message("0.7.1",sum,text,80));
+    char first[128], second[128];
+    message("0.7.1",sum,first,sizeof(first));
+    message("0.7.2",sum,second,sizeof(second));
+    TEST_ASSERT_TRUE(strcmp(first,second)!=0);
+    uint8_t bytes[4];
+    TEST_ASSERT_EQUAL(2,unhex("3045",bytes,sizeof(bytes)));
+    TEST_ASSERT_EQUAL_HEX8(0x45,bytes[1]);
+    TEST_ASSERT_EQUAL(0,unhex("304",bytes,sizeof(bytes)));
+    TEST_ASSERT_EQUAL(0,unhex("",bytes,sizeof(bytes)));
+    TEST_ASSERT_EQUAL(0,unhex("3045022100",bytes,sizeof(bytes)));
+    TEST_ASSERT_EQUAL(0,unhex("30zz",bytes,sizeof(bytes)));
+    TEST_ASSERT_EQUAL(0,unhex(nullptr,bytes,sizeof(bytes)));
+
     TEST_ASSERT_TRUE(allowed("https://example.com/m.json",false));
     TEST_ASSERT_FALSE(allowed("http://example.com/m.json",false));
     TEST_ASSERT_TRUE(allowed("http://example.com/m.json",true));

@@ -52,6 +52,42 @@ inline bool digest(const char *hex,uint8_t out[32]) {
     return true;
 }
 
+// Decodes hex of any even length up to the buffer. Returns the byte count, or 0.
+inline size_t unhex(const char *hex,uint8_t *out,size_t max) {
+    if(!hex) return 0;
+    size_t length=strlen(hex);
+    if(!length || length%2 || length/2>max) return 0;
+    for(size_t i=0;i<length;++i) {
+        char c=hex[i];
+        int v=c>='0' && c<='9' ? c-'0' : c>='a' && c<='f' ? c-'a'+10 :
+              c>='A' && c<='F' ? c-'A'+10 : -1;
+        if(v<0) return 0;
+        out[i/2]=uint8_t(i%2 ? out[i/2] | v : v<<4);
+    }
+    return length/2;
+}
+
+// The text a signature covers. It ties one version to one image, so a signed
+// old image cannot be offered again under a higher version number. Must match
+// message() in tools/sign-update.py byte for byte.
+inline size_t message(const char *version,const uint8_t sum[32],char *out,size_t size) {
+    static const char intro[]="crew-update-v1\n", digits[]="0123456789abcdef";
+    size_t name=version ? strlen(version) : 0;
+    if(!name || strchr(version,'\n') || sizeof(intro)-1+name+1+64+1>=size) return 0;
+    size_t used=sizeof(intro)-1;
+    memcpy(out,intro,used);
+    memcpy(out+used,version,name);
+    used+=name;
+    out[used++]='\n';
+    for(int i=0;i<32;++i) {
+        out[used++]=digits[sum[i]>>4];
+        out[used++]=digits[sum[i]&15];
+    }
+    out[used++]='\n';
+    out[used]=0;
+    return used;
+}
+
 inline bool starts(const char *text,const char *prefix) {
     return !strncmp(text,prefix,strlen(prefix));
 }

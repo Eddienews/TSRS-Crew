@@ -6,6 +6,8 @@
 #include <esp_ota_ops.h>
 #include <cJSON.h>
 #include <mbedtls/sha256.h>
+#include <mbedtls/pk.h>
+#include "UpdateKey.hpp"
 #include "AutoZone.hpp"
 #include "Touch.hpp"
 #include "UpdateModel.hpp"
@@ -14,6 +16,10 @@
 // installer uses, downloads the application image into the idle slot, checks
 // its SHA-256 and restarts into it. The new image must reach the network
 // before it is kept. Otherwise the bootloader returns to the old one.
+//
+// When the build holds a public key, the manifest must also carry a
+// signature over the version and checksum, made with the matching private
+// key. That is checked before anything is downloaded.
 namespace update {
 #ifdef CREW_UPDATE_URL
 constexpr const char *source=CREW_UPDATE_URL;
@@ -40,6 +46,22 @@ inline void fail(const char *why) {
     problem=why;
     Serial.printf("Update problem: %s\n",why);
     phase=Problem;
+}
+
+// ECDSA P-256 over SHA-256 of updatemodel::message().
+inline bool signedBy(const char *version,const uint8_t sum[32],const char *signatureHex) {
+    uint8_t signature[80], hash[32];
+    char text[128];
+    size_t length=updatemodel::unhex(signatureHex,signature,sizeof(signature));
+    size_t size=updatemodel::message(version,sum,text,sizeof(text));
+    if(!length || !size) return false;
+    mbedtls_sha256_ret((const unsigned char *)text,size,hash,0);
+    mbedtls_pk_context key;
+    mbedtls_pk_init(&key);
+    bool ok=mbedtls_pk_parse_public_key(&key,updatekey::der,updatekey::size)==0 &&
+            mbedtls_pk_verify(&key,MBEDTLS_MD_SHA256,hash,sizeof(hash),signature,length)==0;
+    mbedtls_pk_free(&key);
+    return ok;
 }
 
 struct Body {
@@ -78,7 +100,7 @@ inline void check() {
     if(!ok) return fail("Server unreachable");
     auto root=cJSON_ParseWithOpts(body.bytes,nullptr,true);
     if(!root) return fail("Bad update list");
-    const char *version=nullptr, *path=nullptr, *sum=nullptr;
+    const char *version=nullptr, *path=nullptr, *sum=nullptr, *mark=nullptr;
     auto item=cJSON_GetObjectItemCaseSensitive(root,"version");
     if(cJSON_IsString(item)) version=item->valuestring;
     cJSON *build=nullptr;
@@ -90,20 +112,27 @@ inline void check() {
             auto offset=cJSON_GetObjectItemCaseSensitive(part,"offset");
             auto file=cJSON_GetObjectItemCaseSensitive(part,"path");
             auto sha=cJSON_GetObjectItemCaseSensitive(part,"sha256");
+            auto sig=cJSON_GetObjectItemCaseSensitive(part,"signature");
             // The application always sits at 0x10000 in the installer's list.
             if(!cJSON_IsNumber(offset) || offset->valueint!=0x10000 || !cJSON_IsString(file)) continue;
             path=file->valuestring;
             sum=cJSON_IsString(sha) ? sha->valuestring : nullptr;
+            mark=cJSON_IsString(sig) ? sig->valuestring : nullptr;
         }
     }
 #ifdef CREW_UPDATE_PIN_SHA
     if(!sum) sum=CREW_UPDATE_PIN_SHA; // Bench builds: a manifest without checksums.
+#endif
+#ifdef CREW_UPDATE_PIN_SIG
+    if(!mark) mark=CREW_UPDATE_PIN_SIG;
 #endif
     const char *why=nullptr;
     bool found=false;
     if(!version || !path) why="Bad update list";
     else if(!updatemodel::newer(version,running)) found=false;
     else if(!updatemodel::digest(sum,expected)) why="No checksum";
+    else if(updatekey::size && !mark) why="Not signed";
+    else if(updatekey::size && !signedBy(version,expected,mark)) why="Bad signature";
     else if(!updatemodel::resolve(source,path,imageUrl,sizeof(imageUrl)) ||
             !updatemodel::allowed(imageUrl,plainOk)) why="Bad download link";
     else {

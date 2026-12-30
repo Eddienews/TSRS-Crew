@@ -26,7 +26,7 @@ This branch adds `crew_auto`, a build meant for a finished clock in a case. It r
 | [Wi-Fi setup from a phone](#wi-fi-setup-from-a-phone) | The clock opens its own network and serves a setup page. No app. |
 | [Themes and crews](#themes-and-crews) | Four colour themes and three kinds of worker, in any combination. |
 | [Alarm](#alarm) | One daily alarm on the speaker connector. |
-| [Updates over Wi-Fi](#updates-over-wi-fi) | Installs a newer version from an HTTPS address, with rollback. |
+| [Updates over Wi-Fi](#updates-over-wi-fi) | Installs a newer, signed version from an HTTPS address, with rollback. |
 
 The small time in the header shows seconds only, since the large digits give hours and minutes.
 
@@ -111,29 +111,50 @@ The address must use HTTPS and point to a manifest in the browser installer's fo
       {"path": "071-partitions.bin", "offset": 32768},
       {"path": "071-boot_app0.bin", "offset": 57344},
       {"path": "071-firmware.bin", "offset": 65536,
-       "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}
+       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+       "signature": "3045..."}
     ]
   }]
 }
 ```
 
-`path` is relative to the manifest or a full HTTPS address. Get the checksum with `shasum -a 256` on the application file.
+`path` is relative to the manifest or a full HTTPS address. [Signing](#signing) fills in `sha256` and `signature`. For an unsigned build, get the checksum with `shasum -a 256` on the application file.
 
 - Only a version strictly higher than the running one is installed. Text after the numbers is ignored, so `0.7.1-beta` and `0.7.1` count as the same version.
 - The image is written to the idle slot. The clock switches to it only if its SHA-256 matches the manifest.
 - A new image is on probation until the clock has joined Wi-Fi and synchronised its time. If it fails to start, or the clock is restarted before then, the previous version comes back.
 - Each slot holds 2,031,616 bytes. `crew_auto` uses about 56% of that.
 
-Updates are not signed. Anyone who controls the address controls the clocks that use it.
+#### Signing
 
-Three bench builds exercise this path against the upstream installer files: `crew_ota_test` installs an image, `crew_ota_wrong` expects the wrong checksum and must refuse it, and `crew_ota_crash` stops at startup to trigger rollback.
+A build that finds `update-key.pub.pem` in the project root accepts an update only if the manifest also carries a `signature` made with the matching private key. The signature covers the version and the checksum together, and the clock checks it before downloading anything. An unsigned or wrongly signed manifest is refused, even from the right address. The build log says which applies: `Updates: signature required, key ...` or `Updates: NOT SIGNED`.
+
+Create the key pair once, before the first clock leaves your hands:
+
+```sh
+tools/sign-update.py keygen
+```
+
+This writes the private key to `private/update-key.pem`, which git ignores, and the public key to `update-key.pub.pem`. Clocks trust the public key they were built with and nothing replaces it later. Keep a backup of the private key. Without it those clocks can never be updated again, and anyone who obtains it can update them.
+
+For each release, put the application file beside the manifest and run:
+
+```sh
+tools/sign-update.py sign docs/manifest.json
+```
+
+It fills in `sha256` and `signature` for the application part. The command needs `openssl`. The key is ECDSA P-256.
+
+Without `update-key.pub.pem` the clock relies on HTTPS and the checksum alone. Then anyone who controls the address controls the clocks that use it.
+
+Bench builds exercise this path against the upstream installer files, trusting a separate key in `tools/bench-update-key.pub.pem`: `crew_ota_test` installs a signed image, `crew_ota_wrong` is signed for a checksum the download does not match, `crew_ota_badsig` carries a signature made for something else, `crew_ota_unsigned` carries none, and `crew_ota_crash` stops at startup to trigger rollback. Only the first may install.
 
 ### Not yet verified
 
 - An ILI9341 display. Detection falls back to it and uses the library's own sequence, but neither the picture nor the touch orientation has been checked on one.
 - Other units. The light limits and the touch calibration come from a single board.
 - A half-lit room. Readings between the two light limits keep the current level.
-- A manifest carrying `sha256`, served from a real address. The bench builds had the expected checksum built in, because the upstream manifest has none.
+- A manifest carrying `sha256` and `signature`, served from a real address. The bench builds had both built in, because the upstream manifest has neither.
 - Third-party terms. Automatic time zone detection uses ipwho.is and time comes from the public NTP pool. Check their terms before selling a product that depends on them.
 
 ## Choosing a display driver
