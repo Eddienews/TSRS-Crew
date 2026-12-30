@@ -28,14 +28,17 @@ inline bool same(const Settings &a,const Settings &b) {
 
 // A 40-pixel title, four 40-pixel rows and a 40-pixel bar holding More and
 // Done. The second page has two rows and a preview where the others would be.
-// Wifi and AlarmTest are actions, not values: one restarts the clock into
-// Wi-Fi setup, the other plays the alarm sound briefly.
+// Wifi, AlarmTest and Update are actions, not values: Wi-Fi setup, a short
+// burst of the alarm sound, and a check for newer firmware. Version only
+// shows what the clock is running.
 enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
-                       AlarmOn, AlarmHour, AlarmMinute, AlarmTest, More, Done };
-constexpr int titleHeight=40, rowHeight=40, rows=4, pages=3;
+                       AlarmOn, AlarmHour, AlarmMinute, AlarmTest, Version, Update, More, Done };
+constexpr int titleHeight=40, rowHeight=40, rows=4, pages=4;
 constexpr Target layout[pages][rows]={{Hours,Date,Light,Wifi},{Theme,Crew,None,None},
-                                      {AlarmOn,AlarmHour,AlarmMinute,AlarmTest}};
-constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM"};
+                                      {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
+                                      {Version,Update,None,None}};
+constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","ABOUT"};
+static const char *about=""; // Firmware version text, set at startup.
 
 // Hour and minute rows have a minus button, the value, then a plus button.
 inline bool stepper(Target target) { return target==AlarmHour || target==AlarmMinute; }
@@ -71,7 +74,8 @@ inline const char *label(Target target) {
     return target==Hours ? "Hours" : target==Date ? "Date" : target==Light ? "Light" :
            target==Wifi ? "Wi-Fi" : target==Theme ? "Theme" : target==Crew ? "Crew" :
            target==AlarmOn ? "Alarm" : target==AlarmHour ? "Hour" :
-           target==AlarmMinute ? "Minute" : "Sound";
+           target==AlarmMinute ? "Minute" : target==AlarmTest ? "Sound" :
+           target==Version ? "Version" : "Update";
 }
 
 inline const char *value(const Settings &s,Target target) {
@@ -92,6 +96,8 @@ inline const char *value(const Settings &s,Target target) {
     }
     if(target==AlarmOn) return s.alarmOn ? "On" : "Off";
     if(target==AlarmTest) return "Play";
+    if(target==Version) return about;
+    if(target==Update) return "Check";
     return target==Hours ? hours[s.twelveHour] : target==Date ? dates[s.date] :
            target==Light ? lights[s.light] : target==Theme ? themes::palettes[s.theme].name :
            target==Crew ? themes::outfits[s.crew].name : "Set up";

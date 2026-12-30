@@ -5,6 +5,7 @@
 #include <WebServer.h>
 #include <DNSServer.h>
 #include <qrcode.h>
+#include <esp_wifi.h>
 #include <atomic>
 #include "PhoneStorage.hpp"
 #include "PortalModel.hpp"

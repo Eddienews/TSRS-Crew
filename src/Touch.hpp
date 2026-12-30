@@ -86,6 +86,7 @@ struct Tap {
     bool fresh; // True once per press.
     touchmap::Point at;
 };
+static touchmap::Point landed{0,0}; // Where the most recent press landed.
 
 // Call often. The interrupt pin also dips when the ADC samples the light
 // sensor, so a press needs pressure on two readings 20 ms apart.
@@ -108,6 +109,7 @@ inline Tap poll(uint32_t now) {
             down=true;
             tap.fresh=true;
             tap.at=touchmap::screen(raw.x,raw.y,calibration);
+            landed=tap.at;
 #ifdef CREW_TOUCH_DEBUG
             Serial.printf("Touch raw x=%d y=%d z=%d screen %d,%d\n",raw.x,raw.y,raw.z,tap.at.x,tap.at.y);
 #endif

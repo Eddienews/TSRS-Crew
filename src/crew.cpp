@@ -6,7 +6,11 @@
 #include "Network.hpp"
 #include "LiveTime.hpp"
 #include "Readout.hpp"
+#ifdef CREW_NO_BLE
+#include "PhoneStorage.hpp"
+#else
 #include "PhoneSetup.hpp"
+#endif
 #include "UsbWifi.hpp"
 #include "Themes.hpp"
 #ifdef CYD_AUTO_PANEL
@@ -21,6 +25,10 @@
 #endif
 #include "Menu.hpp"
 #include "KnownWifi.hpp"
+#include "Update.hpp"
+// Arduino would accept a freshly installed image as soon as it starts.
+// Wait instead until it has joined Wi-Fi and set the time. See update::confirm.
+extern "C" bool verifyRollbackLater() { return true; }
 #endif
 
 namespace {
@@ -244,7 +252,10 @@ Face faceAt(time_t epoch) {
 }
 
 // Keep the network and the BOOT button responsive throughout startup.
-constexpr char version[]="v0.6.2-beta";
+#ifndef CREW_VERSION
+#define CREW_VERSION "v0.6.2-beta"
+#endif
+constexpr char version[]=CREW_VERSION;
 constexpr uint32_t splashMs=10000;
 uint32_t started;
 bool starting=true;
@@ -395,6 +406,16 @@ void tick() {
 #ifdef CREW_TOUCH_MENU
 // The menu drew over everything. Put back the idle screen and let tick()
 // rebuild the time with the new choices.
+#ifdef CREW_NO_BLE
+// Holding BOOT for two seconds opens Wi-Fi setup, as it opened Bluetooth setup.
+void setupButton() {
+    static uint32_t pressed=0;
+    if(digitalRead(CREW_SETUP_BUTTON)==HIGH) pressed=0;
+    else if(!pressed) pressed=millis() | 1;
+    else if(millis()-pressed>=2000 && !alarmclock::ringing && portal::request()) ESP.restart();
+}
+#endif
+
 void applyLook() {
     look=&themes::palettes[settings::now.theme];
     suit=&themes::outfits[settings::now.crew];
@@ -432,6 +453,12 @@ void restoreClock() {
 
 void setup() {
     Serial.begin(115200);
+#ifdef CREW_UPDATE_TEST_CRASH
+    Serial.printf("Bench crash build in %s: stopping before confirmation\n",
+                  esp_ota_get_running_partition()->label);
+    delay(200);
+    abort();
+#endif
 #ifdef CYD_AUTO_PANEL
     panelid::detect();
     lcd.init();
@@ -449,26 +476,34 @@ void setup() {
     touch::calibrate(lcd);
 #endif
     lcd.fillScreen(dark);
+#ifdef CREW_NO_BLE
+    phone::load(); // Saved networks. Bluetooth setup is not in this build.
+#else
     if(phone::load()) {
         phone::begin(lcd);
         return;
     }
+#endif
 #ifdef CREW_TOUCH_MENU
     // A clock with no network cannot show the time, so offer setup at once.
     const bool unconfigured=!phone::profiles.count && !known::count;
     if(portal::requested() || unconfigured) {
+#ifndef CREW_NO_BLE
         esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
+#endif
         portal::begin(lcd,!unconfigured);
         return;
     }
 #endif
-    phone::screen=&lcd;
     pinMode(CREW_SETUP_BUTTON,INPUT_PULLUP);
+#ifndef CREW_NO_BLE
+    phone::screen=&lcd;
     esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
+#endif
     buffered=strip.createSprite(320,band)!=nullptr;
     startup();
 #ifdef CYD_AUTO_PANEL
-    Serial.printf("Segment Crew BLE-capable %s strip=%s\n",panelid::name(),buffered?"ready":"fallback");
+    Serial.printf("Segment Crew %s %s strip=%s\n",version,panelid::name(),buffered?"ready":"fallback");
 #else
     Serial.printf("Segment Crew BLE-capable " PANEL_NAME " strip=%s\n",buffered?"ready":"fallback");
 #endif
@@ -481,17 +516,21 @@ void setup() {
     menu::preview=previewLook;
     touch::begin();
     alarmclock::begin();
+    menu::about=update::running=version;
+    Serial.printf("Running from %s\n",esp_ota_get_running_partition()->label);
 #endif
     reportHeap();
     network::start(&phone::profiles);
 }
 
 void loop() {
+#ifndef CREW_NO_BLE
     if(phone::active) {
         phone::tick();
         delay(10);
         return;
     }
+#endif
 #ifdef CREW_TOUCH_MENU
     if(portal::active) {
         portal::tick();
@@ -499,7 +538,11 @@ void loop() {
         return;
     }
 #endif
+#ifdef CREW_NO_BLE
+    setupButton();
+#else
     phone::button();
+#endif
     usbwifi::tick();
     network::tick(millis());
 #ifdef CREW_AUTO_LIGHT
@@ -507,6 +550,24 @@ void loop() {
 #endif
 #ifdef CREW_TOUCH_MENU
     alarmclock::tick(millis());
+    update::confirm(network::state==network::Connected && live::synced.load());
+#ifdef CREW_UPDATE_TEST_AUTO
+    // Bench only: open the update screen once time is set and accept any offer.
+    static bool tried=false;
+    if(!tried && !starting && live::synced.load() && network::state==network::Connected) {
+        tried=true;
+        update::begin(lcd,true);
+    }
+    if(update::phase.load()==update::Offered) {
+        update::phase=update::Installing;
+        if(!update::run(update::install)) update::fail("Out of memory");
+    }
+#endif
+    if(update::active) {
+        if(!update::tick(lcd,millis())) restoreClock();
+        delay(3);
+        return;
+    }
     // A ringing alarm lights the screen, and the next tap or BOOT press only stops it.
     backlight::mode=alarmclock::ringing ? 1 : settings::now.light;
     if(alarmclock::ringing) {
@@ -522,6 +583,10 @@ void loop() {
     case menu::JustClosed:
         restoreClock();
         break;
+    case menu::WantsUpdate:
+        applyLook();
+        update::begin(lcd,network::state==network::Connected);
+        return;
     default:
         break;
     }

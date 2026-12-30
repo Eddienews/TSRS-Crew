@@ -9,7 +9,7 @@
 // Tap the clock to open. Tap a row to change it. More turns the page.
 // Done or 20 idle seconds closes.
 namespace menu {
-enum State : uint8_t { Closed, Open, JustClosed };
+enum State : uint8_t { Closed, Open, JustClosed, WantsUpdate };
 constexpr uint16_t paper=0x10e4, rule=0x7410, accent=0x3fee, button=0x0842;
 constexpr uint32_t idleMs=20000;
 static bool open=false;
@@ -100,6 +100,10 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
     touched=now;
     const Target target=hit(tap.at.x,tap.at.y,page);
     if(target==Done) return close(lcd);
+    if(target==Update) {
+        close(lcd);
+        return WantsUpdate;
+    }
     if(target==Wifi && armed) {
         if(!same(before,settings::now)) settings::save();
         if(portal::request()) ESP.restart();
@@ -114,7 +118,7 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
         if((disarm || armed) && page==0) drawValue(lcd,Wifi);
         const int by=stepper(target) ? direction(tap.at.x) : 1;
         if(target==AlarmTest) alarmclock::chirp();
-        else if(target!=None && target!=Wifi && by) {
+        else if(target!=None && target!=Wifi && target!=Version && by) {
             advance(settings::now,target,by);
             drawValue(lcd,target);
             if((target==Theme || target==Crew) && preview) preview(lcd);

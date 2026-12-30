@@ -9,6 +9,7 @@
 #include "MenuModel.hpp"
 #include "PortalModel.hpp"
 #include "AlarmModel.hpp"
+#include "UpdateModel.hpp"
 #include <stdlib.h>
 #include <stddef.h>
 #include <initializer_list>
@@ -451,7 +452,10 @@ void touchMenu() {
     TEST_ASSERT_EQUAL(None,hit(160,199,1));
     TEST_ASSERT_EQUAL(AlarmOn,hit(160,40,2));
     TEST_ASSERT_EQUAL(AlarmTest,hit(160,199,2));
-    TEST_ASSERT_EQUAL(None,hit(160,100,3));
+    TEST_ASSERT_EQUAL(Version,hit(160,40,3));
+    TEST_ASSERT_EQUAL(Update,hit(160,119,3));
+    TEST_ASSERT_EQUAL(None,hit(160,120,3));
+    TEST_ASSERT_EQUAL(None,hit(160,100,4));
     TEST_ASSERT_EQUAL(1,rowOf(Date));
     TEST_ASSERT_EQUAL(1,rowOf(Crew));
     TEST_ASSERT_EQUAL(-1,rowOf(Done));
@@ -472,7 +476,7 @@ void touchMenu() {
             TEST_ASSERT_TRUE(strlen(value(s,row))<=14);
         }
     }
-    for(Target action : {Done,Wifi,More,None,AlarmTest}) advance(s,action);
+    for(Target action : {Done,Wifi,More,None,AlarmTest,Version,Update}) advance(s,action);
     TEST_ASSERT_TRUE(same(s,Settings{}));
     // The first release stored three bytes. The record may only grow.
     TEST_ASSERT_EQUAL(8,sizeof(Settings));
@@ -671,6 +675,56 @@ void dailyAlarm() {
     TEST_ASSERT_EQUAL(0,alarmmodel::toneAt(alarmmodel::chirpMs));
 }
 
+void wifiUpdates() {
+    using namespace updatemodel;
+    TEST_ASSERT_TRUE(newer("0.7.1","v0.7.0-beta"));
+    TEST_ASSERT_TRUE(newer("v0.10.0","v0.9.9"));
+    TEST_ASSERT_TRUE(newer("1.0","0.99.99"));
+    TEST_ASSERT_TRUE(newer("0.6.2-beta","v0.6.1-test"));
+    // Never sideways, never backwards, never on text it cannot read.
+    TEST_ASSERT_FALSE(newer("0.7.0","v0.7.0-beta"));
+    TEST_ASSERT_FALSE(newer("0.6.9","v0.7.0"));
+    TEST_ASSERT_FALSE(newer("latest","v0.7.0"));
+    TEST_ASSERT_FALSE(newer("","v0.7.0"));
+    TEST_ASSERT_FALSE(newer(nullptr,"v0.7.0"));
+    TEST_ASSERT_FALSE(newer("9.9.9","unknown"));
+    TEST_ASSERT_FALSE(newer("99999999999.0.0","v0.7.0"));
+    TEST_ASSERT_FALSE(newer("-1.0.0","v0.7.0"));
+    TEST_ASSERT_EQUAL(3,parse("v1.2.3.4").part[2]);
+
+    uint8_t sum[32];
+    TEST_ASSERT_TRUE(digest("8f987411c52dc1394bc6b3c2e75f2a80ef3471c1a29ed3f544bfa2d9c1c0e951",sum));
+    TEST_ASSERT_EQUAL_HEX8(0x8f,sum[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x51,sum[31]);
+    TEST_ASSERT_TRUE(digest("8F987411C52DC1394BC6B3C2E75F2A80EF3471C1A29ED3F544BFA2D9C1C0E951",sum));
+    TEST_ASSERT_EQUAL_HEX8(0x98,sum[1]);
+    TEST_ASSERT_FALSE(digest("8f98",sum));
+    TEST_ASSERT_FALSE(digest("zf987411c52dc1394bc6b3c2e75f2a80ef3471c1a29ed3f544bfa2d9c1c0e951",sum));
+    TEST_ASSERT_FALSE(digest(nullptr,sum));
+
+    TEST_ASSERT_TRUE(allowed("https://example.com/m.json",false));
+    TEST_ASSERT_FALSE(allowed("http://example.com/m.json",false));
+    TEST_ASSERT_TRUE(allowed("http://example.com/m.json",true));
+    TEST_ASSERT_FALSE(allowed("ftp://example.com/m.json",true));
+    TEST_ASSERT_FALSE(allowed(nullptr,true));
+
+    char url[64];
+    TEST_ASSERT_TRUE(resolve("https://example.com/clock/manifest.json","070-app.bin",url,sizeof(url)));
+    TEST_ASSERT_EQUAL_STRING("https://example.com/clock/070-app.bin",url);
+    TEST_ASSERT_TRUE(resolve("https://example.com","app.bin",url,sizeof(url)));
+    TEST_ASSERT_EQUAL_STRING("https://example.com/app.bin",url);
+    TEST_ASSERT_TRUE(resolve("https://example.com/m.json","https://cdn.example.net/a.bin",url,sizeof(url)));
+    TEST_ASSERT_EQUAL_STRING("https://cdn.example.net/a.bin",url);
+    TEST_ASSERT_FALSE(resolve("https://example.com/clock/m.json","../other/app.bin",url,sizeof(url)));
+    TEST_ASSERT_FALSE(resolve("https://example.com/clock/m.json","/app.bin",url,sizeof(url)));
+    TEST_ASSERT_FALSE(resolve("https://example.com/clock/m.json","",url,sizeof(url)));
+    TEST_ASSERT_FALSE(resolve("https://example.com/clock/m.json","app.bin",url,30));
+    TEST_ASSERT_EQUAL_STRING("",url);
+    // A resolved link is still checked: a manifest cannot downgrade to HTTP.
+    TEST_ASSERT_TRUE(resolve("https://example.com/m.json","http://example.com/a.bin",url,sizeof(url)));
+    TEST_ASSERT_FALSE(allowed(url,false));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(usbSetup);
@@ -678,6 +732,7 @@ int main() {
     RUN_TEST(touchMenu);
     RUN_TEST(wifiPortal);
     RUN_TEST(dailyAlarm);
+    RUN_TEST(wifiUpdates);
     RUN_TEST(twelveHour);
     RUN_TEST(automaticOffsets);
     RUN_TEST(lookupRetries);
