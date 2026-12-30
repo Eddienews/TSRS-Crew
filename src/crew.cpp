@@ -287,7 +287,11 @@ void startup() {
     lcd.setTextDatum(MC_DATUM);
     lcd.setTextColor(TFT_WHITE,dark);
     lcd.setTextSize(3);
+#ifdef CREW_TOUCH_MENU
+    lcd.drawString("TSRS CREW",160,30); // The product build has its own name.
+#else
     lcd.drawString("SEGMENT CREW",160,30);
+#endif
     lcd.setTextSize(2);
     lcd.setTextColor(green,dark);
     lcd.drawString(version,160,60);
@@ -537,7 +541,7 @@ void setup() {
     buffered=strip.createSprite(320,band)!=nullptr;
     startup();
 #ifdef CYD_AUTO_PANEL
-    Serial.printf("Segment Crew %s %s strip=%s\n",version,panelid::name(),buffered?"ready":"fallback");
+    Serial.printf("TSRS Crew %s %s strip=%s\n",version,panelid::name(),buffered?"ready":"fallback");
 #else
     Serial.printf("Segment Crew BLE-capable " PANEL_NAME " strip=%s\n",buffered?"ready":"fallback");
 #endif

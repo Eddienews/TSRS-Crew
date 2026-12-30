@@ -108,7 +108,7 @@ inline void draw() {
 }
 
 static const char page[] PROGMEM = R"HTML(<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Clock Wi-Fi setup</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>TSRS Crew Wi-Fi setup</title>
 <style>
 body{margin:0;background:#101719;color:#eef5f1;font:17px/1.45 system-ui,sans-serif}
 main{max-width:440px;margin:auto;padding:20px}
@@ -128,7 +128,7 @@ small{color:#bbcbcc;white-space:nowrap}
 #msg.ok{color:#86f0a7}
 #msg.bad{color:#ffbe63}
 </style>
-<main><h1>Clock Wi-Fi setup</h1>
+<main><h1>TSRS Crew Wi-Fi setup</h1>
 <p>Choose your home Wi-Fi. The clock uses 2.4&nbsp;GHz networks.</p>
 <div id="list"></div>
 <button id="again" type="button">Search again</button>

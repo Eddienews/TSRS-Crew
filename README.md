@@ -1,12 +1,12 @@
-# SegmentCrew · v0.6.2-beta
+# TSRS Crew · v0.7.0-beta
+
+TSRS Crew is a clock for a 3D-printed case, built on [SegmentCrew](https://github.com/pcupit/SegmentCrew) v0.6.2-beta by Peter Cupit and contributors (MIT license). It adds a [product build](#product-build) to that project. Everything below the Product build section is SegmentCrew's own documentation, and its installer and links belong to that project.
 
 A crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the clock every minute. Runs on the 4 MB ESP32-2432S028 / HW-458 dual-USB Cheap Yellow Display with an ILI9341 or ST7789 panel.
 
 **[Install SegmentCrew from your browser →](https://pcupit.github.io/SegmentCrew/)**
 
 Use desktop Chrome or Edge and a USB data cable. Choose **ILI9341** (default) or **ST7789** to match the display. USB identifies the ESP32 chip but cannot detect the display driver. Installation replaces the current firmware. [Back up first](#usb-and-first-flash) if you want to keep it. Select only the CYD and leave **Erase device** unchecked. After installation, close the dialog and [configure Wi-Fi over USB](https://pcupit.github.io/SegmentCrew/wifi.html) or use [phone setup](#add-wi-fi-from-a-phone). The public build contains no network credentials.
-
-**This branch** adds a [product build](#product-build) with display detection, a touch menu, Wi-Fi setup from a phone, themes, an alarm and updates over Wi-Fi.
 
 **New in v0.6.2-beta** · [Configure up to eight networks over USB](#configure-wi-fi-over-usb) without rebuilding. The clock includes [automatic time zone detection](#automatic-time-zone-detection) and a ten-second startup screen showing the firmware version, Wi-Fi connection, time sync and time zone source.
 
@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/ad25279e-2de2-401a-99f7-69cb9bb45ae7
 
 ## Product build
 
-This branch adds `crew_auto`, a build meant for a finished clock in a case. It runs on the same board and keeps the animation unchanged. The browser installer above still installs the original v0.6.2-beta firmware, not this build.
+`crew_auto` is the TSRS Crew firmware, meant for a finished clock in a case. It runs on the same board and keeps the animation unchanged. Its startup screen and Wi-Fi setup page carry the TSRS Crew name. The browser installer above installs the original SegmentCrew v0.6.2-beta firmware, not this build.
 
 | Feature | What it does |
 | --- | --- |
