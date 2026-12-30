@@ -26,6 +26,7 @@ This branch adds `crew_auto`, a build meant for a finished clock in a case. It r
 | [Wi-Fi setup from a phone](#wi-fi-setup-from-a-phone) | The clock opens its own network and serves a setup page. No app. |
 | [Themes and crews](#themes-and-crews) | Four colour themes and three kinds of worker, in any combination. |
 | [Alarm](#alarm) | One daily alarm on the speaker connector. |
+| [Use without Wi-Fi](#use-without-wi-fi) | Set the time and date on the screen. |
 | [Updates over Wi-Fi](#updates-over-wi-fi) | Installs a newer, signed version from an HTTPS address, with rollback. |
 
 The small time in the header shows seconds only, since the large digits give hours and minutes.
@@ -61,6 +62,8 @@ Tap the clock to open the menu. Tap a row to change it. The left button at the b
 | SETTINGS | **Hours** 24-hour or 12-hour. **Date** DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. **Light** Auto, Bright or Dim. **Wi-Fi** starts setup after a second tap. |
 | LOOK | **Theme** and **Crew**, with a preview below. |
 | ALARM | **Alarm** on or off. **Hour** and **Minute** with minus and plus buttons. **Sound** plays a short test. |
+| TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand or Not set. |
+| DATE | **Day**, **Month** and **Year**. |
 | ABOUT | **Version**. **Update** checks for a newer version. |
 
 In 12-hour mode the tens place is empty before ten o'clock and there is no AM or PM on the clock face. The date format chosen here replaces `dateformat` from `clock.local.json`.
@@ -86,7 +89,23 @@ Themes are **Site** (the original colours), **Amber**, **Ice** and **Paper**. Cr
 
 The board has an amplifier on GPIO26 and a two-pin **SPEAK** connector, but no speaker. Fit one, then use **Sound** on the ALARM page to check it.
 
-The alarm rings every day at the chosen time while it is on. A bell appears in the header. Ringing is four beeps a second with the backlight at full. A tap or a BOOT press stops it, and it stops by itself after two minutes. There is no snooze, weekday choice or volume control. Minutes are set in steps of five. The clock must have synchronised its time since it was powered on.
+Hold a minus or plus button to keep it moving.
+
+The alarm rings every day at the chosen time while it is on. A bell appears in the header. Ringing is four beeps a second with the backlight at full. A tap or a BOOT press stops it, and it stops by itself after two minutes. There is no snooze, weekday choice or volume control. Minutes are set in steps of five. The clock must have its time, from Wi-Fi or [set by hand](#use-without-wi-fi), since it was powered on.
+
+### Use without Wi-Fi
+
+A clock with no saved network shows the setup screen. Tap it to do without Wi-Fi. The clock remembers that choice and stops offering setup at startup. **Wi-Fi** on the SETTINGS page still opens it later.
+
+A clock that has no time shows **TAP TO SET THE TIME**, and a tap opens the TIME page. Set the hour and minute there and the date on the next page. Each change takes effect at once. Changing the minute starts it at zero seconds, so press at the turn of a minute on another clock to match it.
+
+- The board has no clock battery. After any loss of power the time must be set again. The TIME and DATE pages then start from the last time the clock stored, which it does when the menu closes and once an hour.
+- Nothing corrects the clock, so it drifts. How much has not been measured.
+- Daylight saving is not applied on a clock that has never been online.
+- While Wi-Fi is connected the network sets the time and these rows cannot be changed.
+- Years run from 2025 to 2037.
+
+`crew_auto_nowifi` is a bench build that ignores the saved networks, for trying this on a board that has one.
 
 ### Updates over Wi-Fi
 
@@ -153,6 +172,7 @@ Bench builds exercise this path against the upstream installer files, trusting a
 
 - An ILI9341 display. Detection falls back to it and uses the library's own sequence, but neither the picture nor the touch orientation has been checked on one.
 - Other units. The light limits and the touch calibration come from a single board.
+- The hand-set clock's drift over days, and a real board that has never had a network. The bench build only ignores the one it has.
 - A half-lit room. Readings between the two light limits keep the current level.
 - A manifest carrying `sha256` and `signature`, served from a real address. The bench builds had both built in, because the upstream manifest has neither.
 - Third-party terms. Automatic time zone detection uses ipwho.is and time comes from the public NTP pool. Check their terms before selling a product that depends on them.

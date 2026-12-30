@@ -10,6 +10,7 @@ namespace alarmclock {
 constexpr int speakerPin=26, channel=0;
 static alarmmodel::Ring ring;
 static bool ringing=false, chirping=false;
+static bool hold=false; // The clock is being set, so passing the alarm time means nothing.
 static uint32_t began=0;
 static int pitch=0;
 
@@ -40,7 +41,7 @@ inline void chirp() {
 inline void tick(uint32_t now) {
     static time_t last=0;
     time_t utc=time(nullptr);
-    if(live::synced.load() && utc!=last) {
+    if(live::synced.load() && utc!=last && !hold) {
         last=utc;
         tm local{};
         autozone::localTime(utc,local);

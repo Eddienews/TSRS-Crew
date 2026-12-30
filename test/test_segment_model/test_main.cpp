@@ -452,10 +452,10 @@ void touchMenu() {
     TEST_ASSERT_EQUAL(None,hit(160,199,1));
     TEST_ASSERT_EQUAL(AlarmOn,hit(160,40,2));
     TEST_ASSERT_EQUAL(AlarmTest,hit(160,199,2));
-    TEST_ASSERT_EQUAL(Version,hit(160,40,3));
-    TEST_ASSERT_EQUAL(Update,hit(160,119,3));
-    TEST_ASSERT_EQUAL(None,hit(160,120,3));
-    TEST_ASSERT_EQUAL(None,hit(160,100,4));
+    TEST_ASSERT_EQUAL(Version,hit(160,40,pages-1));
+    TEST_ASSERT_EQUAL(Update,hit(160,119,pages-1));
+    TEST_ASSERT_EQUAL(None,hit(160,120,pages-1));
+    TEST_ASSERT_EQUAL(None,hit(160,100,pages));
     TEST_ASSERT_EQUAL(1,rowOf(Date));
     TEST_ASSERT_EQUAL(1,rowOf(Crew));
     TEST_ASSERT_EQUAL(-1,rowOf(Done));
@@ -592,6 +592,130 @@ void wifiPortal() {
     TEST_ASSERT_EQUAL_STRING("WIFI:T:WPA;S:a\\;b;P:c\\:d\\\\;;",qr);
     TEST_ASSERT_FALSE(wifiQr("Crew-1A2B","abcd2345",qr,20));
     TEST_ASSERT_EQUAL_STRING("",qr);
+}
+
+void manualTime() {
+    using namespace timemodel;
+    Wall w;
+    w.year=2027; w.month=1; w.day=1; w.hour=0; w.minute=0; w.second=0;
+    TEST_ASSERT_TRUE(flat(w)==1798761600);
+    w.year=2028; w.month=2; w.day=29; w.hour=23; w.minute=59; w.second=58;
+    Wall back=fromFlat(flat(w));
+    TEST_ASSERT_EQUAL(2028,back.year);
+    TEST_ASSERT_EQUAL(2,back.month);
+    TEST_ASSERT_EQUAL(29,back.day);
+    TEST_ASSERT_EQUAL(23,back.hour);
+    TEST_ASSERT_EQUAL(59,back.minute);
+    TEST_ASSERT_EQUAL(58,back.second);
+    TEST_ASSERT_TRUE(flat(fromFlat(0))==0);
+    TEST_ASSERT_TRUE(valid(w));
+    TEST_ASSERT_FALSE(valid(fromFlat(0)));
+    // Every day in range survives the round trip.
+    for(int64_t day=flat(Wall{})/86400;day<flat(Wall{})/86400+13*366;++day) {
+        Wall there=fromFlat(day*86400+3661);
+        TEST_ASSERT_TRUE(flat(there)==day*86400+3661);
+        TEST_ASSERT_TRUE(there.day>=1 && there.day<=daysIn(there.year,there.month));
+    }
+
+    // Fields turn on their own.
+    step(w,Hour,1);
+    TEST_ASSERT_EQUAL(0,w.hour);
+    TEST_ASSERT_EQUAL(29,w.day);
+    TEST_ASSERT_EQUAL(58,w.second);
+    step(w,Hour,-1);
+    TEST_ASSERT_EQUAL(23,w.hour);
+    step(w,Minute,1);
+    TEST_ASSERT_EQUAL(0,w.minute);
+    TEST_ASSERT_EQUAL(23,w.hour);
+    TEST_ASSERT_EQUAL(0,w.second);
+    step(w,Minute,-1);
+    TEST_ASSERT_EQUAL(59,w.minute);
+    step(w,Day,1);
+    TEST_ASSERT_EQUAL(1,w.day);
+    TEST_ASSERT_EQUAL(2,w.month);
+    step(w,Day,-1);
+    TEST_ASSERT_EQUAL(29,w.day);
+    step(w,Year,1); // No 29 February in 2029.
+    TEST_ASSERT_EQUAL(2029,w.year);
+    TEST_ASSERT_EQUAL(28,w.day);
+    w.month=1; w.day=31;
+    step(w,Month,1);
+    TEST_ASSERT_EQUAL(2,w.month);
+    TEST_ASSERT_EQUAL(28,w.day);
+    step(w,Month,-2);
+    TEST_ASSERT_EQUAL(12,w.month);
+    TEST_ASSERT_EQUAL(2029,w.year);
+    step(w,Month,1);
+    TEST_ASSERT_EQUAL(1,w.month);
+    for(int i=0;i<40;++i) step(w,Year,1);
+    TEST_ASSERT_EQUAL(lastYear,w.year);
+    for(int i=0;i<40;++i) step(w,Year,-1);
+    TEST_ASSERT_EQUAL(firstYear,w.year);
+    TEST_ASSERT_TRUE(valid(w));
+
+    // The clock is set so that its own face shows what was asked for.
+    w=Wall{};
+    w.year=2027; w.month=6; w.day=15; w.hour=9; w.minute=30; w.second=0;
+    auto plain=[](int64_t t) { return fromFlat(t); };
+    auto ahead=[](int64_t t) { return fromFlat(t+36000); };
+    auto behind=[](int64_t t) { return fromFlat(t-3*3600-1800); };
+    TEST_ASSERT_TRUE(utc(w,plain)==flat(w));
+    TEST_ASSERT_TRUE(utc(w,ahead)==flat(w)-36000);
+    TEST_ASSERT_TRUE(utc(w,behind)==flat(w)+3*3600+1800);
+    // An hour is added from a given moment on, as daylight saving does.
+    static int64_t change;
+    change=flat(w);
+    auto shifting=[](int64_t t) { return fromFlat(t+(t>=change ? 7200 : 3600)); };
+    for(int hours : {-30,-3,3,30}) {
+        Wall asked=fromFlat(flat(w)+hours*3600);
+        TEST_ASSERT_TRUE(flat(shifting(utc(asked,shifting)))==flat(asked));
+    }
+
+    // The menu pages built on it.
+    using namespace menu;
+    TEST_ASSERT_EQUAL_STRING("TIME",titles[timePage]);
+    TEST_ASSERT_EQUAL_STRING("DATE",titles[timePage+1]);
+    TEST_ASSERT_EQUAL(SetHour,hit(160,40,timePage));
+    TEST_ASSERT_EQUAL(SetMinute,hit(160,80,timePage));
+    TEST_ASSERT_EQUAL(TimeSource,hit(160,120,timePage));
+    TEST_ASSERT_EQUAL(SetDay,hit(160,40,timePage+1));
+    TEST_ASSERT_EQUAL(SetMonth,hit(160,80,timePage+1));
+    TEST_ASSERT_EQUAL(SetYear,hit(160,120,timePage+1));
+    TEST_ASSERT_EQUAL(Version,hit(160,40,pages-1));
+    TEST_ASSERT_EQUAL(Hour,fieldOf(SetHour));
+    TEST_ASSERT_EQUAL(Year,fieldOf(SetYear));
+    TEST_ASSERT_FALSE(timeField(TimeSource));
+    TEST_ASSERT_FALSE(timeField(AlarmHour));
+    Settings s;
+    wall=Wall{};
+    wall.year=2027; wall.month=12; wall.day=5; wall.hour=15; wall.minute=7;
+    timeLocked=false;
+    TEST_ASSERT_TRUE(stepper(SetMinute) && stepper(SetYear));
+    TEST_ASSERT_FALSE(stepper(TimeSource));
+    TEST_ASSERT_EQUAL_STRING("15",value(s,SetHour));
+    TEST_ASSERT_EQUAL_STRING("07",value(s,SetMinute));
+    TEST_ASSERT_EQUAL_STRING("5",value(s,SetDay));
+    TEST_ASSERT_EQUAL_STRING("Dec",value(s,SetMonth));
+    TEST_ASSERT_EQUAL_STRING("2027",value(s,SetYear));
+    s.twelveHour=1;
+    TEST_ASSERT_EQUAL_STRING("3 PM",value(s,SetHour));
+    wall.hour=0;
+    TEST_ASSERT_EQUAL_STRING("12 AM",value(s,SetHour));
+    timeSource=NotSet;
+    TEST_ASSERT_EQUAL_STRING("Not set",value(s,TimeSource));
+    timeSource=ByHand;
+    TEST_ASSERT_EQUAL_STRING("Hand",value(s,TimeSource));
+    timeSource=FromWifi;
+    TEST_ASSERT_EQUAL_STRING("Wi-Fi",value(s,TimeSource));
+    // The network owns the clock while it is connected.
+    timeLocked=true;
+    TEST_ASSERT_FALSE(stepper(SetHour) || stepper(SetDay));
+    TEST_ASSERT_TRUE(stepper(AlarmHour));
+    timeLocked=false;
+    // Stepping the clock never changes a stored setting.
+    Settings before=s;
+    for(Target t : {SetHour,SetMinute,SetDay,SetMonth,SetYear,TimeSource}) advance(s,t,1);
+    TEST_ASSERT_TRUE(same(before,s));
 }
 
 void dailyAlarm() {
@@ -756,6 +880,7 @@ int main() {
     RUN_TEST(touchMenu);
     RUN_TEST(wifiPortal);
     RUN_TEST(dailyAlarm);
+    RUN_TEST(manualTime);
     RUN_TEST(wifiUpdates);
     RUN_TEST(twelveHour);
     RUN_TEST(automaticOffsets);

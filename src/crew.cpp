@@ -117,7 +117,7 @@ void wifiIcon(Canvas &out,uint16_t color) {
 // Sits between the time and the date while an alarm is set. Blinks while ringing.
 template<class Canvas>
 void bell(Canvas &out) {
-    if(!settings::now.alarmOn || (alarmclock::ringing && time(nullptr)%2)) return;
+    if(!settings::now.alarmOn || !live::synced.load() || (alarmclock::ringing && time(nullptr)%2)) return;
     static const uint16_t rows[]={0x010,0x038,0x07c,0x07c,0x07c,0x0fe,0x1ff,0x000,0x038,0x010};
     for(int row=0;row<10;++row) for(int col=0;col<9;++col)
         if(rows[row] & (0x100>>col)) out.fillRect(139+2*col,12+2*row,2,2,look->edge);
@@ -133,6 +133,17 @@ const char *small(const readout::Line &line) {
     return line.clock+5;
 #else
     return line.clock;
+#endif
+}
+
+// Without Wi-Fi the clock starts with no time. Say how to give it one.
+void askForTime() {
+#ifdef CREW_TOUCH_MENU
+    lcd.setTextDatum(MC_DATUM);
+    lcd.setTextSize(2);
+    lcd.setTextColor(look->text,look->paper);
+    lcd.drawString("TAP TO SET THE TIME",150,21);
+    lcd.setTextDatum(TL_DATUM);
 #endif
 }
 
@@ -294,6 +305,7 @@ bool splash() {
         lcd.fillScreen(look->paper);
         paint(scene::format(0,0),true,-crew::lead-1);
         header(readout::Line{});
+        if(!live::synced.load()) askForTime();
         return false;
     }
     const bool online=network::state==network::Connected;
@@ -455,6 +467,7 @@ void restoreClock() {
     if(!live::synced.load()) {
         paint(scene::format(0,0),true,-crew::lead-1);
         header(readout::Line{});
+        askForTime();
     }
     redrawIcon=redrawClock=true;
 }
@@ -495,13 +508,19 @@ void setup() {
     }
 #endif
 #ifdef CREW_TOUCH_MENU
-    // A clock with no network cannot show the time, so offer setup at once.
+    // A clock with no network offers setup at once, unless its owner chose
+    // to run without Wi-Fi. That choice is made by tapping the setup screen.
+#ifdef CREW_BENCH_NO_WIFI
+    const bool unconfigured=true; // Bench: behave as a clock that was never given a network.
+#else
     const bool unconfigured=!phone::profiles.count && !known::count;
-    if(portal::requested() || unconfigured) {
+#endif
+    const bool asked=portal::requested();
+    if(asked || (unconfigured && !portal::offline())) {
 #ifndef CREW_NO_BLE
         esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
 #endif
-        portal::begin(lcd,!unconfigured);
+        portal::begin(lcd,true,unconfigured && !asked);
         return;
     }
 #endif
@@ -522,6 +541,7 @@ void setup() {
 #endif
 #ifdef CREW_TOUCH_MENU
     settings::load();
+    menu::loadClock();
     applyLook();
     menu::preview=previewLook;
     touch::begin();
@@ -531,7 +551,11 @@ void setup() {
                   !update::source ? "off" : updatekey::size ? "signed" : "unsigned");
 #endif
     reportHeap();
+#ifdef CREW_BENCH_NO_WIFI
+    Serial.println("Bench build: saved networks ignored");
+#else
     network::start(&phone::profiles);
+#endif
 }
 
 void loop() {
@@ -560,6 +584,7 @@ void loop() {
     backlight::tick(millis());
 #endif
 #ifdef CREW_TOUCH_MENU
+    menu::keepClock(millis());
     alarmclock::tick(millis());
     update::confirm(network::state==network::Connected && live::synced.load());
 #ifdef CREW_UPDATE_TEST_AUTO

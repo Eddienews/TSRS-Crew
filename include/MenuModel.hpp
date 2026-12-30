@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "Themes.hpp"
+#include "TimeModel.hpp"
 
 // Settings menu layout and touch mapping, free of Arduino calls for host tests.
 namespace menu {
@@ -30,18 +31,34 @@ inline bool same(const Settings &a,const Settings &b) {
 // Done. The second page has two rows and a preview where the others would be.
 // Wifi, AlarmTest and Update are actions, not values: Wi-Fi setup, a short
 // burst of the alarm sound, and a check for newer firmware. Version only
-// shows what the clock is running.
+// shows what the clock is running. The Set targets change the clock itself
+// and TimeSource says where its time came from.
 enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
-                       AlarmOn, AlarmHour, AlarmMinute, AlarmTest, Version, Update, More, Done };
-constexpr int titleHeight=40, rowHeight=40, rows=4, pages=4;
+                       AlarmOn, AlarmHour, AlarmMinute, AlarmTest,
+                       SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource,
+                       Version, Update, More, Done };
+constexpr int titleHeight=40, rowHeight=40, rows=4, pages=6, timePage=3;
 constexpr Target layout[pages][rows]={{Hours,Date,Light,Wifi},{Theme,Crew,None,None},
                                       {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
+                                      {SetHour,SetMinute,TimeSource,None},
+                                      {SetDay,SetMonth,SetYear,None},
                                       {Version,Update,None,None}};
-constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","ABOUT"};
+constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","TIME","DATE","ABOUT"};
 static const char *about=""; // Firmware version text, set at startup.
 
-// Hour and minute rows have a minus button, the value, then a plus button.
-inline bool stepper(Target target) { return target==AlarmHour || target==AlarmMinute; }
+// What the TIME and DATE pages show. The network sets the clock while it is
+// connected, so the rows are locked then.
+enum Source : uint8_t { NotSet, ByHand, FromWifi };
+static timemodel::Wall wall;
+static Source timeSource=NotSet;
+static bool timeLocked=false;
+inline bool timeField(Target target) { return target>=SetHour && target<=SetYear; }
+inline timemodel::Field fieldOf(Target target) { return timemodel::Field(target-SetHour); }
+
+// These rows have a minus button, the value, then a plus button.
+inline bool stepper(Target target) {
+    return target==AlarmHour || target==AlarmMinute || (timeField(target) && !timeLocked);
+}
 constexpr int minusX=170, valueX=236, plusX=298;
 inline int direction(int x) { return x>=valueX ? 1 : x>=140 ? -1 : 0; }
 
@@ -75,6 +92,8 @@ inline const char *label(Target target) {
            target==Wifi ? "Wi-Fi" : target==Theme ? "Theme" : target==Crew ? "Crew" :
            target==AlarmOn ? "Alarm" : target==AlarmHour ? "Hour" :
            target==AlarmMinute ? "Minute" : target==AlarmTest ? "Sound" :
+           target==SetHour ? "Hour" : target==SetMinute ? "Minute" : target==SetDay ? "Day" :
+           target==SetMonth ? "Month" : target==SetYear ? "Year" : target==TimeSource ? "Set by" :
            target==Version ? "Version" : "Update";
 }
 
@@ -84,16 +103,26 @@ inline const char *value(const Settings &s,Target target) {
     static const char *const lights[]={"Auto","Bright","Dim"};
     // One shared buffer: use the text before asking for another number.
     static char number[8];
-    if(target==AlarmHour) {
-        if(s.twelveHour) snprintf(number,sizeof(number),"%d %s",s.alarmHour%12 ? s.alarmHour%12 : 12,
-                                  s.alarmHour<12 ? "AM" : "PM");
-        else snprintf(number,sizeof(number),"%02d",s.alarmHour);
+    static const char *const months[]={"Jan","Feb","Mar","Apr","May","Jun",
+                                       "Jul","Aug","Sep","Oct","Nov","Dec"};
+    static const char *const sources[]={"Not set","Hand","Wi-Fi"};
+    if(target==AlarmHour || target==SetHour) {
+        const int hour=target==SetHour ? wall.hour : s.alarmHour;
+        if(s.twelveHour) snprintf(number,sizeof(number),"%d %s",hour%12 ? hour%12 : 12,
+                                  hour<12 ? "AM" : "PM");
+        else snprintf(number,sizeof(number),"%02d",hour);
         return number;
     }
-    if(target==AlarmMinute) {
-        snprintf(number,sizeof(number),"%02d",s.alarmMinute);
+    if(target==AlarmMinute || target==SetMinute) {
+        snprintf(number,sizeof(number),"%02d",target==SetMinute ? wall.minute : s.alarmMinute);
         return number;
     }
+    if(target==SetDay || target==SetYear) {
+        snprintf(number,sizeof(number),"%d",target==SetDay ? wall.day : wall.year);
+        return number;
+    }
+    if(target==SetMonth) return months[(wall.month+11)%12];
+    if(target==TimeSource) return sources[timeSource];
     if(target==AlarmOn) return s.alarmOn ? "On" : "Off";
     if(target==AlarmTest) return "Play";
     if(target==Version) return about;

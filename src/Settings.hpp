@@ -23,6 +23,18 @@ inline void load() {
     }
 }
 
+// The last time set by hand, as timemodel::flat(). The board has no clock
+// battery, so this only gives the menu a nearby starting point after a
+// power cut.
+inline int64_t savedClock() {
+    Preferences prefs;
+    return prefs.begin("crew-set",false) ? prefs.getLong64("clock",0) : 0;
+}
+inline bool saveClock(int64_t flat) {
+    Preferences prefs;
+    return prefs.begin("crew-set",false) && prefs.putLong64("clock",flat)==sizeof(flat);
+}
+
 inline bool save() {
     Preferences prefs;
     return prefs.begin("crew-set",false) && prefs.putBytes("v3",&now,sizeof(now))==sizeof(now);

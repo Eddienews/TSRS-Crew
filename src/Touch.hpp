@@ -87,13 +87,13 @@ struct Tap {
     touchmap::Point at;
 };
 static touchmap::Point landed{0,0}; // Where the most recent press landed.
+static bool down=false;             // A finger is on the screen.
 
 // Call often. The interrupt pin also dips when the ADC samples the light
 // sensor, so a press needs pressure on two readings 20 ms apart.
 inline Tap poll(uint32_t now) {
     static uint32_t last=0;
     static uint8_t held=0, clear=2;
-    static bool down=false;
     Tap tap{false,{0,0}};
     if(now-last<20) return tap;
     last=now;

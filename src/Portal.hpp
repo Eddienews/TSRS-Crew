@@ -21,6 +21,7 @@ constexpr uint16_t paper=0x10e4, rule=0x7410, accent=0x3fee, warn=0xff05;
 constexpr uint32_t idleMs=300000, joinMs=20000;
 enum State : uint8_t { Idle, Joining, Joined, Failed, Leaving };
 static bool active=false, cancellable=false, begun=false;
+static bool firstRun=false; // No network saved yet: a tap chooses to do without one.
 static State state=Idle;
 static TFT_eSPI *screen;
 static WebServer *server;
@@ -38,6 +39,12 @@ inline bool request() {
 }
 
 // One-shot, consumed before anything starts so a failure cannot loop.
+// The owner chose to run without Wi-Fi and set the time by hand.
+inline bool offline() {
+    Preferences prefs;
+    return prefs.begin("crew-wifi",false) && prefs.getBool("offline",false);
+}
+
 inline bool requested() {
     Preferences prefs;
     return prefs.begin("crew-wifi",false) && prefs.getBool("portal",false) && prefs.remove("portal");
@@ -57,6 +64,7 @@ inline void status(const char *text,uint16_t color,const char *detail="") {
 
 inline void idleStatus() {
     status(visitor ? "Phone connected" : "Waiting for phone",TFT_WHITE,
+           firstRun ? "No Wi-Fi? Tap the screen to set the time by hand" :
            cancellable ? "Tap the screen to cancel" : "");
 }
 
@@ -271,9 +279,10 @@ inline void leave(const char *text) {
     status(text,TFT_WHITE,"Restarting");
 }
 
-inline void begin(TFT_eSPI &lcd,bool mayCancel) {
+inline void begin(TFT_eSPI &lcd,bool mayCancel,bool first=false) {
     active=true;
     cancellable=mayCancel;
+    firstRun=first;
     screen=&lcd;
     lcd.fillScreen(paper);
     lcd.setTextDatum(MC_DATUM);
@@ -366,7 +375,14 @@ inline void tick() {
         idleStatus();
     }
     if(!cancellable) return;
-    if(touch::poll(now).fresh || digitalRead(CREW_SETUP_BUTTON)==LOW) leave("Setup cancelled");
+    const bool tapped=touch::poll(now).fresh || digitalRead(CREW_SETUP_BUTTON)==LOW;
+    if(firstRun) {
+        if(!tapped) return; // Nothing else to show, so wait as long as it takes.
+        Preferences prefs;
+        const bool saved=prefs.begin("crew-wifi",false) && prefs.putBool("offline",true);
+        Serial.printf("Portal skipped, running without Wi-Fi %s\n",saved ? "saved" : "not saved");
+        leave("Without Wi-Fi");
+    } else if(tapped) leave("Setup cancelled");
     else if(now-started>=idleMs) leave("Setup timed out");
 }
 }
