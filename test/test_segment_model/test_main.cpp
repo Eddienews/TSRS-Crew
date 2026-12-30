@@ -10,6 +10,7 @@
 #include "PortalModel.hpp"
 #include "AlarmModel.hpp"
 #include "UpdateModel.hpp"
+#include "RtcModel.hpp"
 #include <stdlib.h>
 #include <stddef.h>
 #include <initializer_list>
@@ -454,7 +455,7 @@ void touchMenu() {
     TEST_ASSERT_EQUAL(AlarmTest,hit(160,199,2));
     TEST_ASSERT_EQUAL(Version,hit(160,40,pages-1));
     TEST_ASSERT_EQUAL(Update,hit(160,119,pages-1));
-    TEST_ASSERT_EQUAL(None,hit(160,120,pages-1));
+    TEST_ASSERT_EQUAL(None,hit(160,160,pages-1));
     TEST_ASSERT_EQUAL(None,hit(160,100,pages));
     TEST_ASSERT_EQUAL(1,rowOf(Date));
     TEST_ASSERT_EQUAL(1,rowOf(Crew));
@@ -718,6 +719,71 @@ void manualTime() {
     TEST_ASSERT_TRUE(same(before,s));
 }
 
+void batteryClock() {
+    using namespace rtcmodel;
+    timemodel::Wall w, back;
+    w.year=2027; w.month=12; w.day=31; w.hour=23; w.minute=59; w.second=58;
+    uint8_t raw[7];
+    encode(w,raw);
+    const uint8_t expected[7]={0x58,0x59,0x23,6,0x31,0x12,0x27}; // A Friday.
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expected,raw,7);
+    TEST_ASSERT_TRUE(decode(raw,back));
+    TEST_ASSERT_TRUE(timemodel::flat(back)==timemodel::flat(w));
+    // Every hour and a spread of dates survive the round trip.
+    for(int64_t t=timemodel::flat(timemodel::Wall{});t<timemodel::flat(w);t+=86400*17+3600+61) {
+        encode(timemodel::fromFlat(t),raw);
+        TEST_ASSERT_TRUE(decode(raw,back));
+        TEST_ASSERT_TRUE(timemodel::flat(back)==t);
+    }
+    // 12-hour form written by other software.
+    uint8_t noon[7]={0x00,0x30,0x72,1,0x05,0x06,0x27}, midnight[7]={0x00,0x30,0x52,1,0x05,0x06,0x27};
+    TEST_ASSERT_TRUE(decode(noon,back));
+    TEST_ASSERT_EQUAL(12,back.hour);
+    TEST_ASSERT_TRUE(decode(midnight,back));
+    TEST_ASSERT_EQUAL(0,back.hour);
+    uint8_t evening[7]={0x00,0x30,0x69,1,0x05,0x06,0x27};
+    TEST_ASSERT_TRUE(decode(evening,back));
+    TEST_ASSERT_EQUAL(21,back.hour);
+    // A chip that was never set, and nonsense, are refused.
+    uint8_t fresh[7]={0,0,0,1,1,1,0}, junk[7]={0xff,0xff,0xff,0xff,0xff,0xff,0xff};
+    uint8_t wrongDay[7]={0x00,0x00,0x12,1,0x30,0x02,0x27}, notBcd[7]={0x0a,0x00,0x12,1,0x05,0x06,0x27};
+    TEST_ASSERT_FALSE(decode(fresh,back));
+    TEST_ASSERT_FALSE(decode(junk,back));
+    TEST_ASSERT_FALSE(decode(wrongDay,back));
+    TEST_ASSERT_FALSE(decode(notBcd,back));
+
+    char zone[24];
+    zoneText(36000,zone,sizeof(zone));
+    TEST_ASSERT_EQUAL_STRING("LCL-10:00:00",zone);
+    zoneText(-3*3600,zone,sizeof(zone));
+    TEST_ASSERT_EQUAL_STRING("LCL+3:00:00",zone);
+    zoneText(5*3600+1800,zone,sizeof(zone));
+    TEST_ASSERT_EQUAL_STRING("LCL-5:30:00",zone);
+    TEST_ASSERT_TRUE(offsetOk(-12*3600) && offsetOk(14*3600));
+    TEST_ASSERT_FALSE(offsetOk(15*3600));
+    // The fixed zone really gives that local time.
+    setenv("TZ","LCL+3:00:00",1);
+    tzset();
+    time_t moment=1798761600; // 2027-01-01 00:00 UTC
+    tm local{};
+    localtime_r(&moment,&local);
+    TEST_ASSERT_EQUAL(21,local.tm_hour);
+    TEST_ASSERT_EQUAL(31,local.tm_mday);
+    unsetenv("TZ");
+    tzset();
+
+    using namespace menu;
+    Settings s;
+    TEST_ASSERT_EQUAL(ClockChip,hit(160,120,pages-1));
+    clockChip=0;
+    TEST_ASSERT_EQUAL_STRING("None",value(s,ClockChip));
+    clockChip=2;
+    TEST_ASSERT_EQUAL_STRING("Running",value(s,ClockChip));
+    timeSource=FromBattery;
+    TEST_ASSERT_EQUAL_STRING("Battery",value(s,TimeSource));
+    TEST_ASSERT_FALSE(stepper(ClockChip));
+}
+
 void dailyAlarm() {
     using namespace menu;
     Settings s;
@@ -881,6 +947,7 @@ int main() {
     RUN_TEST(wifiPortal);
     RUN_TEST(dailyAlarm);
     RUN_TEST(manualTime);
+    RUN_TEST(batteryClock);
     RUN_TEST(wifiUpdates);
     RUN_TEST(twelveHour);
     RUN_TEST(automaticOffsets);

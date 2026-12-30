@@ -320,7 +320,12 @@ bool splash() {
                      pending ? "Sydney until confirmed" : "Australia/Sydney";
     const char *wifi=online ? "Wi-Fi connected" : network::state==network::Offline ?
                      "Wi-Fi offline" : "Wi-Fi connecting";
+#ifdef CREW_TOUCH_MENU
+    const char *time=!sync ? "Waiting for time" : live::manual.load() ? "Time from battery clock" :
+                     "Time synchronized";
+#else
     const char *time=sync ? "Time synchronized" : "Waiting for time";
+#endif
     static const char *last[4]={};
     const char *rows[]={wifi,time,source,zone};
     const int y[]={101,128,165,190};
@@ -542,6 +547,7 @@ void setup() {
 #ifdef CREW_TOUCH_MENU
     settings::load();
     menu::loadClock();
+    rtc::begin();
     applyLook();
     menu::preview=previewLook;
     touch::begin();
@@ -585,6 +591,7 @@ void loop() {
 #endif
 #ifdef CREW_TOUCH_MENU
     menu::keepClock(millis());
+    rtc::tick(millis());
     alarmclock::tick(millis());
     update::confirm(network::state==network::Connected && live::synced.load());
 #ifdef CREW_UPDATE_TEST_AUTO

@@ -35,6 +35,17 @@ inline bool saveClock(int64_t flat) {
     return prefs.begin("crew-set",false) && prefs.putLong64("clock",flat)==sizeof(flat);
 }
 
+// Local time minus UTC, in seconds, as the network last gave it. A clock
+// started from its battery module uses this until the network answers.
+inline long savedOffset() {
+    Preferences prefs;
+    return prefs.begin("crew-set",false) ? prefs.getLong("offset",0) : 0;
+}
+inline bool saveOffset(long offset) {
+    Preferences prefs;
+    return prefs.begin("crew-set",false) && prefs.putLong("offset",offset)==sizeof(int32_t);
+}
+
 inline bool save() {
     Preferences prefs;
     return prefs.begin("crew-set",false) && prefs.putBytes("v3",&now,sizeof(now))==sizeof(now);

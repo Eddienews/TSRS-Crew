@@ -6,6 +6,7 @@
 #include "Portal.hpp"
 #include "Alarm.hpp"
 #include "Network.hpp"
+#include "Rtc.hpp"
 #include <sys/time.h>
 
 // Tap the clock to open. Tap a row to change it. More turns the page.
@@ -48,7 +49,9 @@ inline void loadClock() {
 
 inline void readClock() {
     timeLocked=network::state==network::Connected;
-    timeSource=!live::synced.load() ? NotSet : live::manual.load() ? ByHand : FromWifi;
+    timeSource=!live::synced.load() ? NotSet : !live::manual.load() ? FromWifi :
+               rtc::carried ? FromBattery : ByHand;
+    clockChip=rtc::state;
     wall=live::synced.load() ? wallAt(time(nullptr)) : fallback;
 }
 
@@ -65,6 +68,7 @@ inline void setClock(Target target,int by) {
     live::synced=true;
     fallback=wall;
     clockTouched=true;
+    rtc::set();
     readClock();
 }
 
@@ -225,7 +229,7 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
                 shownKey=clockKey();
                 drawRows(lcd);
             }
-        } else if(target!=None && target!=Wifi && target!=Version && target!=TimeSource && by) {
+        } else if(target!=None && target!=Wifi && target!=Version && target!=TimeSource && target!=ClockChip && by) {
             advance(settings::now,target,by);
             drawValue(lcd,target);
             if((target==Theme || target==Crew) && preview) preview(lcd);

@@ -35,20 +35,21 @@ inline bool same(const Settings &a,const Settings &b) {
 // and TimeSource says where its time came from.
 enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
                        AlarmOn, AlarmHour, AlarmMinute, AlarmTest,
-                       SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource,
+                       SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource, ClockChip,
                        Version, Update, More, Done };
 constexpr int titleHeight=40, rowHeight=40, rows=4, pages=6, timePage=3;
 constexpr Target layout[pages][rows]={{Hours,Date,Light,Wifi},{Theme,Crew,None,None},
                                       {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
                                       {SetHour,SetMinute,TimeSource,None},
                                       {SetDay,SetMonth,SetYear,None},
-                                      {Version,Update,None,None}};
+                                      {Version,Update,ClockChip,None}};
 constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","TIME","DATE","ABOUT"};
 static const char *about=""; // Firmware version text, set at startup.
 
 // What the TIME and DATE pages show. The network sets the clock while it is
 // connected, so the rows are locked then.
-enum Source : uint8_t { NotSet, ByHand, FromWifi };
+enum Source : uint8_t { NotSet, ByHand, FromWifi, FromBattery };
+static uint8_t clockChip=0; // Battery clock module: 0 none, 1 fitted but not set, 2 running.
 static timemodel::Wall wall;
 static Source timeSource=NotSet;
 static bool timeLocked=false;
@@ -93,7 +94,7 @@ inline const char *label(Target target) {
            target==AlarmOn ? "Alarm" : target==AlarmHour ? "Hour" :
            target==AlarmMinute ? "Minute" : target==AlarmTest ? "Sound" :
            target==SetHour ? "Hour" : target==SetMinute ? "Minute" : target==SetDay ? "Day" :
-           target==SetMonth ? "Month" : target==SetYear ? "Year" : target==TimeSource ? "Set by" :
+           target==SetMonth ? "Month" : target==SetYear ? "Year" : target==TimeSource ? "Set by" : target==ClockChip ? "Clock chip" :
            target==Version ? "Version" : "Update";
 }
 
@@ -105,7 +106,9 @@ inline const char *value(const Settings &s,Target target) {
     static char number[8];
     static const char *const months[]={"Jan","Feb","Mar","Apr","May","Jun",
                                        "Jul","Aug","Sep","Oct","Nov","Dec"};
-    static const char *const sources[]={"Not set","Hand","Wi-Fi"};
+    static const char *const sources[]={"Not set","Hand","Wi-Fi","Battery"};
+    static const char *const chips[]={"None","Not set","Running"};
+    if(target==ClockChip) return chips[clockChip%3];
     if(target==AlarmHour || target==SetHour) {
         const int hour=target==SetHour ? wall.hour : s.alarmHour;
         if(s.twelveHour) snprintf(number,sizeof(number),"%d %s",hour%12 ? hour%12 : 12,

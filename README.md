@@ -27,6 +27,7 @@ This branch adds `crew_auto`, a build meant for a finished clock in a case. It r
 | [Themes and crews](#themes-and-crews) | Four colour themes and three kinds of worker, in any combination. |
 | [Alarm](#alarm) | One daily alarm on the speaker connector. |
 | [Use without Wi-Fi](#use-without-wi-fi) | Set the time and date on the screen. |
+| [Battery clock module](#battery-clock-module) | An optional DS3231 keeps the time through a power cut. |
 | [Updates over Wi-Fi](#updates-over-wi-fi) | Installs a newer, signed version from an HTTPS address, with rollback. |
 
 The small time in the header shows seconds only, since the large digits give hours and minutes.
@@ -62,9 +63,9 @@ Tap the clock to open the menu. Tap a row to change it. The left button at the b
 | SETTINGS | **Hours** 24-hour or 12-hour. **Date** DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. **Light** Auto, Bright or Dim. **Wi-Fi** starts setup after a second tap. |
 | LOOK | **Theme** and **Crew**, with a preview below. |
 | ALARM | **Alarm** on or off. **Hour** and **Minute** with minus and plus buttons. **Sound** plays a short test. |
-| TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand or Not set. |
+| TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand, Battery or Not set. |
 | DATE | **Day**, **Month** and **Year**. |
-| ABOUT | **Version**. **Update** checks for a newer version. |
+| ABOUT | **Version**. **Update** checks for a newer version. **Clock chip** shows None, Not set or Running. |
 
 In 12-hour mode the tens place is empty before ten o'clock and there is no AM or PM on the clock face. The date format chosen here replaces `dateformat` from `clock.local.json`.
 
@@ -99,11 +100,31 @@ A clock with no saved network shows the setup screen. Tap it to do without Wi-Fi
 
 A clock that has no time shows **TAP TO SET THE TIME**, and a tap opens the TIME page. Set the hour and minute there and the date on the next page. Each change takes effect at once. Changing the minute starts it at zero seconds, so press at the turn of a minute on another clock to match it.
 
-- The board has no clock battery. After any loss of power the time must be set again. The TIME and DATE pages then start from the last time the clock stored, which it does when the menu closes and once an hour.
+- The board has no clock battery. Without a [battery clock module](#battery-clock-module), the time must be set again after any loss of power. The TIME and DATE pages then start from the last time the clock stored, which it does when the menu closes and once an hour.
 - Nothing corrects the clock, so it drifts. How much has not been measured.
 - Daylight saving is not applied on a clock that has never been online.
 - While Wi-Fi is connected the network sets the time and these rows cannot be changed.
 - Years run from 2025 to 2037.
+
+### Battery clock module
+
+A DS3231 module on the four-pin connector that carries GPIO22 and GPIO27 lets the clock start with the right time, with or without Wi-Fi.
+
+| Module | Board |
+| --- | --- |
+| VCC | 3.3V |
+| GND | GND |
+| SDA | GPIO27 |
+| SCL | GPIO22 |
+
+The pins are `CREW_RTC_SDA` and `CREW_RTC_SCL`. No setting is needed. The clock looks for the module at startup and **Clock chip** on the ABOUT page shows what it found.
+
+- The module is set whenever the network sets the clock and whenever the time is changed on the menu. A module fitted to a clock with neither shows **Not set** until one of them happens.
+- At startup the clock takes the module's time and **Set by** shows Battery. The network takes over again when it answers.
+- The module holds UTC. The clock stores the zone's offset when the network gives it and uses that offset after a start from the module. A daylight saving change during a power cut is therefore missed until the network answers. A clock that was never online has no offset, and the module holds the time as it was set.
+- A module whose battery ran out reports that, and the clock asks for the time again.
+
+This was written from the DS3231 data sheet and has run only on a board with no module fitted, where it reports None and the clock is unaffected. It has not been tried with a real module.
 
 `crew_auto_nowifi` is a bench build that ignores the saved networks, for trying this on a board that has one.
 
@@ -172,6 +193,7 @@ Bench builds exercise this path against the upstream installer files, trusting a
 
 - An ILI9341 display. Detection falls back to it and uses the library's own sequence, but neither the picture nor the touch orientation has been checked on one.
 - Other units. The light limits and the touch calibration come from a single board.
+- A real DS3231 module. See [Battery clock module](#battery-clock-module).
 - The hand-set clock's drift over days, and a real board that has never had a network. The bench build only ignores the one it has.
 - A half-lit room. Readings between the two light limits keep the current level.
 - A manifest carrying `sha256` and `signature`, served from a real address. The bench builds had both built in, because the upstream manifest has neither.
