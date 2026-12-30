@@ -1,16 +1,22 @@
 # SegmentCrew · v0.6.2-beta
 
-A crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the clock every minute. Runs on the 4 MB ESP32-2432S028 / HW-458 dual-USB Cheap Yellow Display with an ILI9341-compatible panel.
+A crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the clock every minute. Runs on the 4 MB ESP32-2432S028 / HW-458 dual-USB Cheap Yellow Display with an ILI9341 or ST7789 panel.
 
 **[Install SegmentCrew from your browser →](https://pcupit.github.io/SegmentCrew/)**
 
-Use desktop Chrome or Edge and a USB data cable. The installer is for the 4 MB dual-USB ILI9341 board above. It replaces the current firmware. [Back up first](#usb-and-first-flash) if you want to keep it. Select only the CYD and leave **Erase device** unchecked. After installation, close the dialog and [configure Wi-Fi over USB](https://pcupit.github.io/SegmentCrew/wifi.html) or use [phone setup](#add-wi-fi-from-a-phone). The public build contains no network credentials.
+Use desktop Chrome or Edge and a USB data cable. Choose **ILI9341** (default) or **ST7789** to match the display. USB identifies the ESP32 chip but cannot detect the display driver. Installation replaces the current firmware. [Back up first](#usb-and-first-flash) if you want to keep it. Select only the CYD and leave **Erase device** unchecked. After installation, close the dialog and [configure Wi-Fi over USB](https://pcupit.github.io/SegmentCrew/wifi.html) or use [phone setup](#add-wi-fi-from-a-phone). The public build contains no network credentials.
 
 **New in v0.6.2-beta** · [Configure up to eight networks over USB](#configure-wi-fi-over-usb) without rebuilding. The clock includes [automatic time zone detection](#automatic-time-zone-detection) and a ten-second startup screen showing the firmware version, Wi-Fi connection, time sync and time zone source.
 
 **20:59 → 21:00** · A 24-second software rendering using the clock’s C++ animation code.
 
 https://github.com/user-attachments/assets/ad25279e-2de2-401a-99f7-69cb9bb45ae7
+
+## Choosing a display driver
+
+Both options include the same clock, Wi-Fi setup and animations. Check the display controller in the seller’s specifications. If unsure, start with **ILI9341**. If the display stays white after a successful installation and reset, try **ST7789**. Leave **Erase device** unchecked to keep saved SegmentCrew networks.
+
+For PlatformIO, use `pio run -e crew_ili9341` (default) or `pio run -e crew_st7789`. For a manual upload use the same environment with `-t upload --upload-port "$PORT"` after [checking the board and backing it up](#usb-and-first-flash). The default for `./deploy.sh` remains ILI9341.
 
 ## Building from source
 
