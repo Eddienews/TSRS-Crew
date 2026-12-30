@@ -105,18 +105,33 @@ void wifiIcon(Canvas &out,uint16_t color) {
     out.fillCircle(310,26,1,color);
 }
 
+#ifdef CREW_TOUCH_MENU
+// Sits between the time and the date while an alarm is set. Blinks while ringing.
+template<class Canvas>
+void bell(Canvas &out) {
+    if(!settings::now.alarmOn || (alarmclock::ringing && time(nullptr)%2)) return;
+    static const uint16_t rows[]={0x010,0x038,0x07c,0x07c,0x07c,0x0fe,0x1ff,0x000,0x038,0x010};
+    for(int row=0;row<10;++row) for(int col=0;col<9;++col)
+        if(rows[row] & (0x100>>col)) out.fillRect(139+2*col,12+2*row,2,2,look->edge);
+}
+#else
+template<class Canvas> void bell(Canvas &) {}
+#endif
+
 void header(const readout::Line &line) {
     // Reuse the animation strip before drawing any worker bands.
     if(buffered) {
         strip.fillSprite(look->paper);
         field(strip,22,line.clock);
         field(strip,162,line.date);
+        bell(strip);
         wifiIcon(strip,iconColor());
         strip.pushSprite(0,0);
     } else {
         lcd.fillRect(0,0,320,band,look->paper);
         field(lcd,22,line.clock);
         field(lcd,162,line.date);
+        bell(lcd);
         wifiIcon(lcd,iconColor());
     }
 }
@@ -465,6 +480,7 @@ void setup() {
     applyLook();
     menu::preview=previewLook;
     touch::begin();
+    alarmclock::begin();
 #endif
     reportHeap();
     network::start(&phone::profiles);
@@ -490,8 +506,16 @@ void loop() {
     backlight::tick(millis());
 #endif
 #ifdef CREW_TOUCH_MENU
-    backlight::mode=settings::now.light;
-    switch(menu::tick(lcd,millis(),!starting)) {
+    alarmclock::tick(millis());
+    // A ringing alarm lights the screen, and the next tap or BOOT press only stops it.
+    backlight::mode=alarmclock::ringing ? 1 : settings::now.light;
+    if(alarmclock::ringing) {
+        if(touch::poll(millis()).fresh || digitalRead(CREW_SETUP_BUTTON)==LOW) alarmclock::stop();
+        if(menu::open) {
+            delay(3);
+            return;
+        }
+    } else switch(menu::tick(lcd,millis(),!starting)) {
     case menu::Open:
         delay(3);
         return;

@@ -8,7 +8,9 @@
 #include "Brightness.hpp"
 #include "MenuModel.hpp"
 #include "PortalModel.hpp"
+#include "AlarmModel.hpp"
 #include <stdlib.h>
+#include <stddef.h>
 #include <initializer_list>
 using namespace scene;
 
@@ -447,7 +449,9 @@ void touchMenu() {
     TEST_ASSERT_EQUAL(Crew,hit(160,119,1));
     TEST_ASSERT_EQUAL(None,hit(160,120,1));
     TEST_ASSERT_EQUAL(None,hit(160,199,1));
-    TEST_ASSERT_EQUAL(None,hit(160,100,2));
+    TEST_ASSERT_EQUAL(AlarmOn,hit(160,40,2));
+    TEST_ASSERT_EQUAL(AlarmTest,hit(160,199,2));
+    TEST_ASSERT_EQUAL(None,hit(160,100,3));
     TEST_ASSERT_EQUAL(1,rowOf(Date));
     TEST_ASSERT_EQUAL(1,rowOf(Crew));
     TEST_ASSERT_EQUAL(-1,rowOf(Done));
@@ -468,10 +472,12 @@ void touchMenu() {
             TEST_ASSERT_TRUE(strlen(value(s,row))<=14);
         }
     }
-    for(Target action : {Done,Wifi,More,None}) advance(s,action);
+    for(Target action : {Done,Wifi,More,None,AlarmTest}) advance(s,action);
     TEST_ASSERT_TRUE(same(s,Settings{}));
     // The first release stored three bytes. The record may only grow.
-    TEST_ASSERT_EQUAL(5,sizeof(Settings));
+    TEST_ASSERT_EQUAL(8,sizeof(Settings));
+    TEST_ASSERT_EQUAL(5,offsetof(Settings,alarmOn));
+    TEST_ASSERT_EQUAL(3,offsetof(Settings,theme));
     // Bars and small text must stand out from every background.
     for(const auto &look : themes::palettes) {
         auto luma=[](uint16_t c) { return 2*(c>>11)*8+5*((c>>5)&63)*4+(c&31)*8; };
@@ -584,12 +590,94 @@ void wifiPortal() {
     TEST_ASSERT_EQUAL_STRING("",qr);
 }
 
+void dailyAlarm() {
+    using namespace menu;
+    Settings s;
+    TEST_ASSERT_EQUAL_STRING("Off",value(s,AlarmOn));
+    TEST_ASSERT_EQUAL_STRING("07",value(s,AlarmHour));
+    TEST_ASSERT_EQUAL_STRING("00",value(s,AlarmMinute));
+    // Steppers wrap both ways. Minutes snap to fives.
+    TEST_ASSERT_EQUAL(0,direction(100));
+    TEST_ASSERT_EQUAL(-1,direction(minusX));
+    TEST_ASSERT_EQUAL(1,direction(plusX));
+    advance(s,AlarmMinute,-1);
+    TEST_ASSERT_EQUAL(55,s.alarmMinute);
+    advance(s,AlarmMinute,1);
+    TEST_ASSERT_EQUAL(0,s.alarmMinute);
+    s.alarmMinute=33;
+    advance(s,AlarmMinute,1);
+    TEST_ASSERT_EQUAL(35,s.alarmMinute);
+    s.alarmMinute=33;
+    advance(s,AlarmMinute,-1);
+    TEST_ASSERT_EQUAL(25,s.alarmMinute);
+    s.alarmHour=0;
+    advance(s,AlarmHour,-1);
+    TEST_ASSERT_EQUAL(23,s.alarmHour);
+    advance(s,AlarmHour,1);
+    TEST_ASSERT_EQUAL(0,s.alarmHour);
+    for(int i=0;i<48;++i) {
+        advance(s,AlarmHour,i%3 ? 1 : -1);
+        advance(s,AlarmMinute,i%2 ? 1 : -1);
+        TEST_ASSERT_TRUE(valid(s));
+    }
+    s.twelveHour=1;
+    const char *expected[]={"12 AM","1 AM","11 AM","12 PM","1 PM","11 PM"};
+    const int hours[]={0,1,11,12,13,23};
+    for(int i=0;i<6;++i) {
+        s.alarmHour=uint8_t(hours[i]);
+        TEST_ASSERT_EQUAL_STRING(expected[i],value(s,AlarmHour));
+    }
+    Settings bad;
+    bad.alarmHour=24;
+    TEST_ASSERT_FALSE(valid(bad));
+    bad=Settings{};
+    bad.alarmMinute=60;
+    TEST_ASSERT_FALSE(valid(bad));
+
+    // Rings once in its minute, every day, and only when switched on.
+    alarmmodel::Ring ring;
+    Settings set;
+    set.alarmHour=6;
+    set.alarmMinute=30;
+    tm t{};
+    t.tm_year=126;
+    t.tm_yday=10;
+    t.tm_hour=6;
+    t.tm_min=30;
+    TEST_ASSERT_FALSE(alarmmodel::due(ring,set,t));
+    set.alarmOn=1;
+    t.tm_min=29;
+    TEST_ASSERT_FALSE(alarmmodel::due(ring,set,t));
+    t.tm_min=30;
+    TEST_ASSERT_TRUE(alarmmodel::due(ring,set,t));
+    t.tm_sec=40;
+    TEST_ASSERT_FALSE(alarmmodel::due(ring,set,t));
+    t.tm_min=31;
+    TEST_ASSERT_FALSE(alarmmodel::due(ring,set,t));
+    t.tm_yday=11;
+    t.tm_min=30;
+    t.tm_sec=0;
+    TEST_ASSERT_TRUE(alarmmodel::due(ring,set,t));
+    t.tm_year=127;
+    TEST_ASSERT_TRUE(alarmmodel::due(ring,set,t));
+
+    // Four beeps, then quiet, every second. The sound test ends in silence.
+    int beeps=0;
+    for(uint32_t ms=0;ms<1000;++ms)
+        beeps+=alarmmodel::toneAt(ms)>0 && (ms==0 || alarmmodel::toneAt(ms-1)==0);
+    TEST_ASSERT_EQUAL(4,beeps);
+    TEST_ASSERT_EQUAL(0,alarmmodel::toneAt(700));
+    TEST_ASSERT_EQUAL(alarmmodel::toneAt(10),alarmmodel::toneAt(60010));
+    TEST_ASSERT_EQUAL(0,alarmmodel::toneAt(alarmmodel::chirpMs));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(usbSetup);
     RUN_TEST(nightBacklight);
     RUN_TEST(touchMenu);
     RUN_TEST(wifiPortal);
+    RUN_TEST(dailyAlarm);
     RUN_TEST(twelveHour);
     RUN_TEST(automaticOffsets);
     RUN_TEST(lookupRetries);
