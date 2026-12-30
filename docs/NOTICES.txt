@@ -1,10 +1,10 @@
-SegmentCrew 0.6.2-beta   |   ESP32 / crew_ili9341
+SegmentCrew 0.6.2-beta   |   ESP32 / crew_ili9341 and crew_st7789
 Source and build instructions
-https://github.com/pcupit/SegmentCrew/tree/f0eb40a04daba88a5db16985d406afe4e332035f
+https://github.com/pcupit/SegmentCrew/tree/79b9444c0cd48038737fbd13e0b7fa7cc1ef79b7
 
 Build and relink with the complete project source above. From a clean
 checkout without local settings, use PlatformIO Core 6.2.0 and run
-pio run -e crew_ili9341
+pio run -e crew_ili9341 -e crew_st7789
 See platformio.ini for exact dependency versions. To modify Arduino,
 use the PlatformIO platform_packages override for a local framework copy,
 then clean and rebuild. Modification and reverse engineering for debugging
