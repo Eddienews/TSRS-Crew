@@ -126,18 +126,28 @@ void bell(Canvas &out) {
 template<class Canvas> void bell(Canvas &) {}
 #endif
 
+// The large digits already give hours and minutes, so the product build
+// keeps only the seconds beside the date.
+const char *small(const readout::Line &line) {
+#ifdef CREW_TOUCH_MENU
+    return line.clock+5;
+#else
+    return line.clock;
+#endif
+}
+
 void header(const readout::Line &line) {
     // Reuse the animation strip before drawing any worker bands.
     if(buffered) {
         strip.fillSprite(look->paper);
-        field(strip,22,line.clock);
+        field(strip,22,small(line));
         field(strip,162,line.date);
         bell(strip);
         wifiIcon(strip,iconColor());
         strip.pushSprite(0,0);
     } else {
         lcd.fillRect(0,0,320,band,look->paper);
-        field(lcd,22,line.clock);
+        field(lcd,22,small(line));
         field(lcd,162,line.date);
         bell(lcd);
         wifiIcon(lcd,iconColor());
