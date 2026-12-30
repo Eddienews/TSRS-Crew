@@ -6,11 +6,135 @@ A crew of tiny workers climbs ladders, passes glowing bars between them and rebu
 
 Use desktop Chrome or Edge and a USB data cable. Choose **ILI9341** (default) or **ST7789** to match the display. USB identifies the ESP32 chip but cannot detect the display driver. Installation replaces the current firmware. [Back up first](#usb-and-first-flash) if you want to keep it. Select only the CYD and leave **Erase device** unchecked. After installation, close the dialog and [configure Wi-Fi over USB](https://pcupit.github.io/SegmentCrew/wifi.html) or use [phone setup](#add-wi-fi-from-a-phone). The public build contains no network credentials.
 
+**This branch** adds a [product build](#product-build) with display detection, a touch menu, Wi-Fi setup from a phone, themes, an alarm and updates over Wi-Fi.
+
 **New in v0.6.2-beta** · [Configure up to eight networks over USB](#configure-wi-fi-over-usb) without rebuilding. The clock includes [automatic time zone detection](#automatic-time-zone-detection) and a ten-second startup screen showing the firmware version, Wi-Fi connection, time sync and time zone source.
 
 **20:59 → 21:00** · A 24-second software rendering using the clock’s C++ animation code.
 
 https://github.com/user-attachments/assets/ad25279e-2de2-401a-99f7-69cb9bb45ae7
+
+## Product build
+
+This branch adds `crew_auto`, a build meant for a finished clock in a case. It runs on the same board and keeps the animation unchanged. The browser installer above still installs the original v0.6.2-beta firmware, not this build.
+
+| Feature | What it does |
+| --- | --- |
+| [One image for both displays](#display-detection) | Reads the display controller at startup. No driver choice when installing. |
+| [Night backlight](#night-backlight) | Dims to 8% in a dark room using the on-board light sensor. |
+| [Touch menu](#touch-menu) | Tap the clock to change hour format, date format, backlight, theme, crew and alarm. |
+| [Wi-Fi setup from a phone](#wi-fi-setup-from-a-phone) | The clock opens its own network and serves a setup page. No app. |
+| [Themes and crews](#themes-and-crews) | Four colour themes and three kinds of worker, in any combination. |
+| [Alarm](#alarm) | One daily alarm on the speaker connector. |
+| [Updates over Wi-Fi](#updates-over-wi-fi) | Installs a newer version from an HTTPS address, with rollback. |
+
+The small time in the header shows seconds only, since the large digits give hours and minutes.
+
+Everything here was developed and checked on one dual-USB board with an ST7789 display. See [what has not been verified](#not-yet-verified) before relying on it.
+
+### Building and installing
+
+`crew_auto` uses a different partition table, so the first installation must be a full upload over USB. [Back up the board first](#usb-and-first-flash).
+
+```sh
+pio run -e crew_auto -t upload --upload-port "$PORT"
+```
+
+Saved Wi-Fi networks survive, because the NVS partition keeps its place. Going back to `crew_ili9341` or `crew_st7789` also needs a full USB upload. Bluetooth setup is not part of `crew_auto`. The two application slots would not fit beside it. [USB Wi-Fi setup](#configure-wi-fi-over-usb) still works.
+
+The version shown on the startup screen and the About page comes from `CREW_VERSION` in `platformio.ini`.
+
+### Display detection
+
+Before the display library starts, the clock sends the read-ID command (0x04). An answer of `85 85 52` or `81 81 b3` means ST7789. The second value comes from the dual-USB board used for testing and is not the one usually documented. Any other answer is treated as ILI9341. The serial log prints the raw reply as `Panel ... detected, RDDID miso=...`, which helps with a display that is recognised wrongly.
+
+### Night backlight
+
+The light sensor on GPIO34 barely reacts in a lit room. On the test board it read 75 mV with the lights on and 220 mV with them off, so the clock switches between two levels and does not follow a curve. It goes to the night level at 172 mV and returns below 160 mV. A change must hold for 1.5 seconds and then fades in about a second. The limits and the night level are `CREW_LIGHT_NIGHT_MV`, `CREW_LIGHT_DAY_MV` and `CREW_LIGHT_NIGHT_PERCENT` in `platformio.ini`.
+
+### Touch menu
+
+Tap the clock to open the menu. Tap a row to change it. The left button at the bottom moves to the next page and **DONE** closes the menu. It also closes after 20 seconds without a touch. Choices are stored on the clock and survive updates.
+
+| Page | Rows |
+| --- | --- |
+| SETTINGS | **Hours** 24-hour or 12-hour. **Date** DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. **Light** Auto, Bright or Dim. **Wi-Fi** starts setup after a second tap. |
+| LOOK | **Theme** and **Crew**, with a preview below. |
+| ALARM | **Alarm** on or off. **Hour** and **Minute** with minus and plus buttons. **Sound** plays a short test. |
+| ABOUT | **Version**. **Update** checks for a newer version. |
+
+In 12-hour mode the tens place is empty before ten o'clock and there is no AM or PM on the clock face. The date format chosen here replaces `dateformat` from `clock.local.json`.
+
+The touch controller reports raw values that differ between boards. `CREW_TOUCH_CALIBRATION` in `platformio.ini` holds the raw readings at the left, right, top and bottom edges, then whether the controller's two channels are exchanged. To measure a board, upload `crew_auto_calibrate`, press the four crosses it shows and read the `Calibrate target` lines at 115200 baud. The crosses sit 20 pixels in from each edge, so extend the readings outwards by 20 pixels to get the edge values.
+
+### Wi-Fi setup from a phone
+
+A clock with no saved network starts in setup by itself. Otherwise open it from the menu (**Wi-Fi**, twice) or hold **BOOT** for two seconds.
+
+1. The screen shows a QR code, a network name such as `Crew-9298` and an eight-character password. Scan the code with the phone camera, or join that network by hand.
+2. The phone opens the setup page. If it does not, browse to `192.168.4.1`.
+3. Pick the home network, enter its password and choose **Connect the clock**.
+4. The clock joins the network, saves it and restarts. A wrong password is reported on the page and on the screen, and nothing is saved.
+
+The clock's own network uses WPA2 with a new random password each time, so the home password is not sent over an open network. Setup opened from the menu ends after five idle minutes, on a tap or on a BOOT press. The saved network goes to the front of the same eight slots that USB setup uses.
+
+### Themes and crews
+
+Themes are **Site** (the original colours), **Amber**, **Ice** and **Paper**. Crews are **Builders** (the original workers), **Robots** and **Astronauts**. The startup, menu and setup screens keep their own colours. Palettes and outfits are tables in `include/Themes.hpp`.
+
+### Alarm
+
+The board has an amplifier on GPIO26 and a two-pin **SPEAK** connector, but no speaker. Fit one, then use **Sound** on the ALARM page to check it.
+
+The alarm rings every day at the chosen time while it is on. A bell appears in the header. Ringing is four beeps a second with the backlight at full. A tap or a BOOT press stops it, and it stops by itself after two minutes. There is no snooze, weekday choice or volume control. Minutes are set in steps of five. The clock must have synchronised its time since it was powered on.
+
+### Updates over Wi-Fi
+
+**Update** on the ABOUT page looks for a newer version, shows it and installs it when asked. The clock checks only when asked.
+
+Set the address when building:
+
+```ini
+build_flags = ${product.flags} ${product.version} -DCREW_UPDATE_URL=\"https://example.com/clock/manifest.json\"
+```
+
+The address must use HTTPS and point to a manifest in the browser installer's format. The clock uses the `ESP32` build, takes the part at offset 65536 as the application and requires a `sha256` field on it:
+
+```json
+{
+  "name": "Clock",
+  "version": "0.7.1",
+  "builds": [{
+    "chipFamily": "ESP32",
+    "parts": [
+      {"path": "071-bootloader.bin", "offset": 4096},
+      {"path": "071-partitions.bin", "offset": 32768},
+      {"path": "071-boot_app0.bin", "offset": 57344},
+      {"path": "071-firmware.bin", "offset": 65536,
+       "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}
+    ]
+  }]
+}
+```
+
+`path` is relative to the manifest or a full HTTPS address. Get the checksum with `shasum -a 256` on the application file.
+
+- Only a version strictly higher than the running one is installed. Text after the numbers is ignored, so `0.7.1-beta` and `0.7.1` count as the same version.
+- The image is written to the idle slot. The clock switches to it only if its SHA-256 matches the manifest.
+- A new image is on probation until the clock has joined Wi-Fi and synchronised its time. If it fails to start, or the clock is restarted before then, the previous version comes back.
+- Each slot holds 2,031,616 bytes. `crew_auto` uses about 56% of that.
+
+Updates are not signed. Anyone who controls the address controls the clocks that use it.
+
+Three bench builds exercise this path against the upstream installer files: `crew_ota_test` installs an image, `crew_ota_wrong` expects the wrong checksum and must refuse it, and `crew_ota_crash` stops at startup to trigger rollback.
+
+### Not yet verified
+
+- An ILI9341 display. Detection falls back to it and uses the library's own sequence, but neither the picture nor the touch orientation has been checked on one.
+- Other units. The light limits and the touch calibration come from a single board.
+- A half-lit room. Readings between the two light limits keep the current level.
+- A manifest carrying `sha256`, served from a real address. The bench builds had the expected checksum built in, because the upstream manifest has none.
+- Third-party terms. Automatic time zone detection uses ipwho.is and time comes from the public NTP pool. Check their terms before selling a product that depends on them.
 
 ## Choosing a display driver
 
