@@ -8,6 +8,12 @@
 #include "Readout.hpp"
 #include "PhoneSetup.hpp"
 #include "UsbWifi.hpp"
+#ifdef CYD_AUTO_PANEL
+#include "PanelDetect.hpp"
+#endif
+#ifdef CREW_AUTO_LIGHT
+#include "Backlight.hpp"
+#endif
 
 namespace {
 using scene::Point;
@@ -332,8 +338,18 @@ void tick() {
 
 void setup() {
     Serial.begin(115200);
+#ifdef CYD_AUTO_PANEL
+    panelid::detect();
+    lcd.init();
+    panelid::init(lcd);
+    lcd.setRotation(PANEL_ROTATION);
+    panelid::rotate(lcd);
+    Serial.printf("Panel %s detected, RDDID miso=%08x mosi=%08x\n",panelid::name(),
+                  panelid::rawMiso,panelid::rawMosi);
+#else
     lcd.init();
     lcd.setRotation(PANEL_ROTATION);
+#endif
     lcd.fillScreen(dark);
     if(phone::load()) {
         phone::begin(lcd);
@@ -344,7 +360,14 @@ void setup() {
     esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
     buffered=strip.createSprite(320,band)!=nullptr;
     startup();
+#ifdef CYD_AUTO_PANEL
+    Serial.printf("Segment Crew BLE-capable %s strip=%s\n",panelid::name(),buffered?"ready":"fallback");
+#else
     Serial.printf("Segment Crew BLE-capable " PANEL_NAME " strip=%s\n",buffered?"ready":"fallback");
+#endif
+#ifdef CREW_AUTO_LIGHT
+    backlight::begin();
+#endif
     reportHeap();
     network::start(&phone::profiles);
 }
@@ -358,6 +381,9 @@ void loop() {
     phone::button();
     usbwifi::tick();
     network::tick(millis());
+#ifdef CREW_AUTO_LIGHT
+    backlight::tick(millis());
+#endif
     tick();
     delay(3);
 }

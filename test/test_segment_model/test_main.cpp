@@ -5,6 +5,7 @@
 #include "Crew.hpp"
 #include "Readout.hpp"
 #include "Zones.hpp"
+#include "Brightness.hpp"
 #include <stdlib.h>
 #include <initializer_list>
 using namespace scene;
@@ -391,9 +392,46 @@ void usbSetup() {
     TEST_ASSERT_EQUAL_STRING("",written.entries[0].password);
 }
 
+// Values recorded from a dual-USB CYD: 149 mV lit, 170 to 240 mV covered.
+void nightBacklight() {
+    const brightness::Limits limits{172,160,1500};
+    brightness::Sensor sensor;
+    TEST_ASSERT_FALSE(brightness::update(sensor,149,0,limits));
+    // A passing shadow shorter than the dwell changes nothing.
+    TEST_ASSERT_FALSE(brightness::update(sensor,230,100,limits));
+    TEST_ASSERT_FALSE(brightness::update(sensor,230,1500,limits));
+    TEST_ASSERT_FALSE(brightness::update(sensor,149,1550,limits));
+    TEST_ASSERT_FALSE(brightness::update(sensor,230,1600,limits));
+    TEST_ASSERT_FALSE(brightness::update(sensor,230,3000,limits));
+    TEST_ASSERT_TRUE(brightness::update(sensor,230,3100,limits));
+    // Readings between the limits hold the state, however long they last.
+    TEST_ASSERT_TRUE(brightness::update(sensor,165,3200,limits));
+    TEST_ASSERT_TRUE(brightness::update(sensor,165,90000,limits));
+    TEST_ASSERT_TRUE(brightness::update(sensor,150,90100,limits));
+    TEST_ASSERT_FALSE(brightness::update(sensor,150,91600,limits));
+    // The dwell survives the millisecond counter wrapping.
+    brightness::Sensor late;
+    brightness::update(late,230,0xfffffc00u,limits);
+    TEST_ASSERT_FALSE(brightness::update(late,230,0xffffff00u,limits));
+    TEST_ASSERT_TRUE(brightness::update(late,230,0x00000400u,limits));
+    // The fade always arrives and never overshoots.
+    for(int goal : {327,brightness::full}) {
+        int duty=goal==327 ? brightness::full : 327, steps=0;
+        while(duty!=goal && steps<400) {
+            int next=brightness::step(duty,goal);
+            TEST_ASSERT_TRUE(goal<duty ? next<duty && next>=goal : next>duty && next<=goal);
+            duty=next;
+            ++steps;
+        }
+        TEST_ASSERT_EQUAL(goal,duty);
+        TEST_ASSERT_LESS_THAN(120,steps);
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(usbSetup);
+    RUN_TEST(nightBacklight);
     RUN_TEST(automaticOffsets);
     RUN_TEST(lookupRetries);
     RUN_TEST(outlinedClock);
