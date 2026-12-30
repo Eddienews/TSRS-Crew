@@ -432,32 +432,63 @@ void nightBacklight() {
 
 void touchMenu() {
     using namespace menu;
-    TEST_ASSERT_EQUAL(None,hit(160,20));
-    TEST_ASSERT_EQUAL(Hours,hit(0,40));
-    TEST_ASSERT_EQUAL(Hours,hit(319,79));
-    TEST_ASSERT_EQUAL(Date,hit(160,80));
-    TEST_ASSERT_EQUAL(Light,hit(160,159));
-    TEST_ASSERT_EQUAL(Wifi,hit(160,160));
-    TEST_ASSERT_EQUAL(Wifi,hit(160,199));
-    TEST_ASSERT_EQUAL(Done,hit(160,200));
-    TEST_ASSERT_EQUAL(Done,hit(5,239));
-    TEST_ASSERT_EQUAL(None,hit(320,100));
+    TEST_ASSERT_EQUAL(None,hit(160,20,0));
+    TEST_ASSERT_EQUAL(Hours,hit(0,40,0));
+    TEST_ASSERT_EQUAL(Hours,hit(319,79,0));
+    TEST_ASSERT_EQUAL(Date,hit(160,80,0));
+    TEST_ASSERT_EQUAL(Light,hit(160,159,0));
+    TEST_ASSERT_EQUAL(Wifi,hit(160,160,0));
+    TEST_ASSERT_EQUAL(Wifi,hit(160,199,0));
+    TEST_ASSERT_EQUAL(More,hit(159,200,0));
+    TEST_ASSERT_EQUAL(Done,hit(160,200,0));
+    TEST_ASSERT_EQUAL(More,hit(5,239,1));
+    TEST_ASSERT_EQUAL(None,hit(320,100,0));
+    TEST_ASSERT_EQUAL(Theme,hit(160,40,1));
+    TEST_ASSERT_EQUAL(Crew,hit(160,119,1));
+    TEST_ASSERT_EQUAL(None,hit(160,120,1));
+    TEST_ASSERT_EQUAL(None,hit(160,199,1));
+    TEST_ASSERT_EQUAL(None,hit(160,100,2));
+    TEST_ASSERT_EQUAL(1,rowOf(Date));
+    TEST_ASSERT_EQUAL(1,rowOf(Crew));
+    TEST_ASSERT_EQUAL(-1,rowOf(Done));
+    TEST_ASSERT_EQUAL(-1,rowOf(None));
     Settings s;
     TEST_ASSERT_EQUAL_STRING("24-hour",value(s,Hours));
-    for(Target row : {Hours,Date,Light}) {
-        int cycle=row==Hours?2:3;
+    TEST_ASSERT_EQUAL_STRING("Site",value(s,Theme));
+    TEST_ASSERT_EQUAL_STRING("Builders",value(s,Crew));
+    for(Target row : {Hours,Date,Light,Theme,Crew}) {
+        int cycle=row==Hours ? 2 : row==Theme ? int(themes::paletteCount) :
+                  row==Crew ? int(themes::outfitCount) : 3;
         Settings start=s;
         for(int i=0;i<cycle;++i) {
             advance(s,row);
             TEST_ASSERT_TRUE(valid(s));
             TEST_ASSERT_EQUAL(i==cycle-1,same(s,start));
+            // Every value fits its column: 14 characters at 12 pixels.
+            TEST_ASSERT_TRUE(strlen(value(s,row))<=14);
         }
     }
-    advance(s,Done);
-    advance(s,Wifi);
+    for(Target action : {Done,Wifi,More,None}) advance(s,action);
     TEST_ASSERT_TRUE(same(s,Settings{}));
+    // The first release stored three bytes. The record may only grow.
+    TEST_ASSERT_EQUAL(5,sizeof(Settings));
+    // Bars and small text must stand out from every background.
+    for(const auto &look : themes::palettes) {
+        auto luma=[](uint16_t c) { return 2*(c>>11)*8+5*((c>>5)&63)*4+(c&31)*8; };
+        TEST_ASSERT_TRUE(abs(luma(look.fill)-luma(look.paper))>900);
+        TEST_ASSERT_TRUE(abs(luma(look.text)-luma(look.paper))>900);
+    }
+    TEST_ASSERT_EQUAL_HEX16(0xffff,themes::rgb(255,255,255));
+    TEST_ASSERT_EQUAL_HEX16(0xf800,themes::rgb(255,0,0));
+    TEST_ASSERT_EQUAL_HEX16(0x07e0,themes::rgb(0,255,0));
     Settings bad;
     bad.date=3;
+    TEST_ASSERT_FALSE(valid(bad));
+    bad=Settings{};
+    bad.theme=themes::paletteCount;
+    TEST_ASSERT_FALSE(valid(bad));
+    bad=Settings{};
+    bad.crew=themes::outfitCount;
     TEST_ASSERT_FALSE(valid(bad));
 
     // Either axis may run backwards, and the channels may be exchanged.

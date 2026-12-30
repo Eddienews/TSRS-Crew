@@ -8,6 +8,7 @@
 #include "Readout.hpp"
 #include "PhoneSetup.hpp"
 #include "UsbWifi.hpp"
+#include "Themes.hpp"
 #ifdef CYD_AUTO_PANEL
 #include "PanelDetect.hpp"
 #endif
@@ -28,8 +29,11 @@ using scene::Face;
 TFT_eSPI lcd;
 TFT_eSprite strip(&lcd);
 constexpr int band=32;
-constexpr uint16_t dark=0x10e4, green=0x3fee, ink=0x0842, steel=0x7410;
-constexpr uint16_t blue=0x2b71, yellow=0xff05, orange=0xfba0, white=0xe73c;
+// Startup and setup screens keep these fixed colours. The clock itself
+// draws with the chosen palette and outfit.
+constexpr uint16_t dark=0x10e4, green=0x3fee, steel=0x7410, yellow=0xff05;
+const themes::Palette *look=&themes::palettes[0];
+const themes::Outfit *suit=&themes::outfits[0];
 
 crew::Plan plan;
 crew::Pose actors[28];
@@ -44,18 +48,18 @@ template<class Canvas>
 void bar(Canvas &out,const Point *v,int x,int y) {
     for(int i=1;i<5;++i)
         out.fillTriangle(x+v[0].x,y+v[0].y,x+v[i].x,y+v[i].y,
-                         x+v[i+1].x,y+v[i+1].y,TFT_WHITE);
+                         x+v[i+1].x,y+v[i+1].y,look->fill);
     for(int i=0;i<6;++i) {
         const auto &end=v[(i+1)%6];
-        out.drawLine(x+v[i].x,y+v[i].y,x+end.x,y+end.y,green);
+        out.drawLine(x+v[i].x,y+v[i].y,x+end.x,y+end.y,look->edge);
     }
 }
 
 template<class Canvas>
 void colon(Canvas &out,int y0,int rows,bool on) {
     for(int y : {100,130}) if(y+4>=y0 && y-4<y0+rows) {
-        out.fillCircle(160,y-y0,4,on?green:dark);
-        if(on) out.fillCircle(160,y-y0,3,TFT_WHITE);
+        out.fillCircle(160,y-y0,4,on?look->edge:look->paper);
+        if(on) out.fillCircle(160,y-y0,3,look->fill);
     }
 }
 
@@ -76,17 +80,17 @@ void field(Canvas &out,int x,const char *text) {
         int id=*text==':'?10:*text=='/'?11:*text=='-'?12:*text-'0';
         for(int row=0;row<7;++row) for(int col=0;col<5;++col)
             if(readout::glyphs[id][row] & (16>>col))
-                out.fillRect(x+2*col,11+3*row,2,3,TFT_WHITE);
+                out.fillRect(x+2*col,11+3*row,2,3,look->text);
     }
 }
 
 uint16_t iconColor() {
     uint32_t now=millis();
     if(network::state==network::Connected)
-        return live::synced.load() && now-live::lastSyncMs<1200 ? TFT_WHITE : green;
+        return live::synced.load() && now-live::lastSyncMs<1200 ? look->text : look->good;
     if(network::state==network::Joining || network::state==network::Scanning)
-        return (now/400)%2 ? orange : yellow;
-    return steel;
+        return (now/400)%2 ? look->busy : look->alt;
+    return look->idle;
 }
 
 template<class Canvas>
@@ -104,13 +108,13 @@ void wifiIcon(Canvas &out,uint16_t color) {
 void header(const readout::Line &line) {
     // Reuse the animation strip before drawing any worker bands.
     if(buffered) {
-        strip.fillSprite(dark);
+        strip.fillSprite(look->paper);
         field(strip,22,line.clock);
         field(strip,162,line.date);
         wifiIcon(strip,iconColor());
         strip.pushSprite(0,0);
     } else {
-        lcd.fillRect(0,0,320,band,dark);
+        lcd.fillRect(0,0,320,band,look->paper);
         field(lcd,22,line.clock);
         field(lcd,162,line.date);
         wifiIcon(lcd,iconColor());
@@ -120,32 +124,50 @@ void header(const readout::Line &line) {
 void ladder(const crew::Job &j,const crew::Pose &p) {
     if(p.ladder>=p.ground || p.ladder>=top+band || p.ground<top) return;
     int x=j.ladderX();
-    for(int side : {-7,7}) box(x+side,p.ladder,2,p.ground-p.ladder,steel);
-    for(int y=p.ground-5;y>=p.ladder;y-=9) box(x-5,y,12,2,steel);
+    for(int side : {-7,7}) box(x+side,p.ladder,2,p.ground-p.ladder,look->rail);
+    for(int y=p.ground-5;y>=p.ladder;y-=9) box(x-5,y,12,2,look->rail);
 }
 
 void worker(const crew::Pose &p) {
     int x=p.x,y=p.feet;
-    if(x<-14 || x>334 || y<top || y-30>=top+band) return;
+    const auto &o=*suit;
+    if(x<-14 || x>334 || y<top || y-32>=top+band) return;
     for(int s : {-1,1}) {
         int f=y-(p.step*s>0?3:0);
         int leg=x+s*3+(y==p.ground?s*p.step:0);
-        box(leg-2,y-9,4,f-y+9,blue);
-        box(leg-2+(p.direction<0?-1:0),f-2,5,3,ink);
-        box(leg-2,f-2,4,1,white);
+        box(leg-2,y-9,4,f-y+9,o.legs);
+        box(leg-2+(p.direction<0?-1:0),f-2,5,3,o.shoe);
+        box(leg-2,f-2,4,1,o.sock);
     }
     y-=p.step==1;
-    box(x-6,y-17,12,11,ink);
-    box(x-5,y-17,10,9,orange);
-    for(int s : {-3,2}) box(x+s,y-16,2,8,yellow);
-    box(x-5,y-12,10,2,white);
-    box(x-5,y-24,10,7,ink);
-    box(x-4+p.direction,y-23,8,5,0xfe0f);
-    box(x+2*p.direction-1,y-23,2,3,ink);
-    box(x-5,y-27,10,4,yellow);
-    box(x-3,y-29,6,3,yellow);
-    box(x-1,y-28,2,3,0xfff4);
-    box(x-6+p.direction,y-25,12,2,orange);
+    box(x-6,y-17,12,11,o.line);
+    box(x-5,y-17,10,9,o.torso);
+    for(int s : {-3,2}) box(x+s,y-16,2,8,o.stripe);
+    box(x-5,y-12,10,2,o.belt);
+    box(x-5,y-24,10,7,o.line);
+    if(o.head==themes::Helmet) {
+        // A wide visor inside a round helmet, with a glint on the leading side.
+        box(x-6,y-28,12,10,o.hat);
+        box(x-4,y-30,8,2,o.hat);
+        box(x-4+p.direction,y-26,8,6,o.face);
+        box(x+3*p.direction-1,y-25,2,2,o.eye);
+        box(x-6,y-19,12,2,o.brim);
+    } else {
+        box(x-4+p.direction,y-23,8,5,o.face);
+        if(o.head==themes::Antenna) {
+            // Two lit eyes, a flat head and a short aerial.
+            for(int s : {-2,2}) box(x+p.direction+s-1,y-22,2,2,o.eye);
+            box(x-5,y-27,10,3,o.hat);
+            box(x-1,y-29,2,2,o.brim);
+            box(x-2,y-31,4,2,o.shine);
+        } else {
+            box(x+2*p.direction-1,y-23,2,3,o.eye);
+            box(x-5,y-27,10,4,o.hat);
+            box(x-3,y-29,6,3,o.hat);
+            box(x-1,y-28,2,3,o.shine);
+            box(x-6+p.direction,y-25,12,2,o.brim);
+        }
+    }
     for(int s : {-1,1}) {
         int hand=p.carrying?y-17:(y<p.ground?y-16+s*p.step*4:y-12+s*p.step);
         int end=x+7*s;
@@ -154,8 +176,8 @@ void worker(const crew::Pose &p) {
             hand=y-19;
         }
         for(int k=0;k<3;++k)
-            strip.drawLine(x+4*s,y-16+k-top,end,hand+k-top,blue);
-        box(end-1,hand,3,3,white);
+            strip.drawLine(x+4*s,y-16+k-top,end,hand+k-top,o.arm);
+        box(end-1,hand,3,3,o.hand);
     }
 }
 
@@ -173,19 +195,19 @@ void cargo(const crew::Pose &p) {
 
 void paint(Face face,bool dots,int t) {
     if(!buffered) {
-        lcd.fillRect(0,60,320,110,dark);
+        lcd.fillRect(0,60,320,110,look->paper);
         digits(lcd,face,0,240,dots);
         return;
     }
     int count=t< -crew::lead?0:plan.count;
     for(int i=0;i<count;++i) actors[i]=crew::pose(plan,i,t);
     for(top=40;top<232;top+=band) {
-        strip.fillSprite(dark);
+        strip.fillSprite(look->paper);
         digits(strip,face,top,band,dots);
         if(top==200) {
-            box(0,225,320,2,steel);
+            box(0,225,320,2,look->rail);
             for(int x=0;x<320;x+=16)
-                for(int k=0;k<4;++k) box(x+3-k,228+k,8,1,0x62e5);
+                for(int k=0;k<4;++k) box(x+3-k,228+k,8,1,look->hatch);
         }
         for(int i=0;i<count;++i) ladder(plan.jobs[i],actors[i]);
         for(int lane=2;lane>=0;--lane)
@@ -233,7 +255,7 @@ bool splash() {
         starting=false;
         Serial.printf("Splash %s finished after %u ms, zone source %s\n",version,elapsed,
                       clockcfg::timezone ? "JSON" : autozone::active ? "Wi-Fi" : "Sydney fallback");
-        lcd.fillScreen(dark);
+        lcd.fillScreen(look->paper);
         paint(scene::format(0,0),true,-crew::lead-1);
         header(readout::Line{});
         return false;
@@ -358,8 +380,32 @@ void tick() {
 #ifdef CREW_TOUCH_MENU
 // The menu drew over everything. Put back the idle screen and let tick()
 // rebuild the time with the new choices.
+void applyLook() {
+    look=&themes::palettes[settings::now.theme];
+    suit=&themes::outfits[settings::now.crew];
+}
+
+// Shown on the menu's second page: the background, a clock bar and three
+// workers in the chosen colours.
+void previewLook(TFT_eSPI &screen) {
+    applyLook();
+    screen.fillRect(0,121,320,78,look->paper);
+    if(!buffered) return;
+    top=1000;
+    strip.fillSprite(look->paper);
+    bar(strip,scene::crewBars[0],16,10);
+    bar(strip,scene::crewBars[0],252,10);
+    box(72,top+30,176,2,look->rail);
+    const int feet=top+30;
+    worker(crew::Pose{104,feet,feet,feet,1,0,false,{0,0},0,0});
+    worker(crew::Pose{160,feet,feet,feet,1,1,false,{0,0},0,0});
+    worker(crew::Pose{216,feet,feet,feet,-1,-1,false,{0,0},0,6});
+    strip.pushSprite(0,144);
+}
+
 void restoreClock() {
-    lcd.fillScreen(dark);
+    applyLook();
+    lcd.fillScreen(look->paper);
     if(!live::synced.load()) {
         paint(scene::format(0,0),true,-crew::lead-1);
         header(readout::Line{});
@@ -416,6 +462,8 @@ void setup() {
 #endif
 #ifdef CREW_TOUCH_MENU
     settings::load();
+    applyLook();
+    menu::preview=previewLook;
     touch::begin();
 #endif
     reportHeap();
