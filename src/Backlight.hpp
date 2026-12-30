@@ -16,9 +16,12 @@ inline void begin() {
     pinMode(sensorPin,INPUT);
     // The useful signal is below 300 mV, where the default range is blind.
     analogSetPinAttenuation(sensorPin,ADC_0db);
+    // Attach first: a level written before the pin is attached is discarded,
+    // and tick() only writes when the level changes, so a clock that starts
+    // at full brightness would stay dark.
     ledcSetup(channel,5000,12);
-    ledcWrite(channel,duty);
     ledcAttachPin(TFT_BL,channel);
+    ledcWrite(channel,duty);
     ready=true;
 }
 
