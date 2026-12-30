@@ -1,4 +1,4 @@
-# TSRS Crew · v0.7.0-beta
+# TSRS Crew · v0.7.1-beta
 
 TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the time every minute. It runs on a 2.8-inch ESP32 touch display board and is meant for a 3D-printed case.
 
@@ -145,11 +145,13 @@ The light sensor on GPIO34 barely reacts in a lit room. On the test board it rea
 
 **Update** on the ABOUT page looks for a newer version, shows it and installs it when asked. The clock checks only when asked.
 
-Set the address when building:
+The address is `server` in the `[product]` section of `platformio.ini`:
 
 ```ini
-build_flags = ${product.flags} ${product.version} -DCREW_UPDATE_URL=\"https://example.com/clock/manifest.json\"
+server = -DCREW_UPDATE_URL=\"https://updates.northwindlab.com/tsrs-crew/manifest.json\"
 ```
+
+It is built into every clock, so that address has to keep working for as long as clocks in use should receive updates.
 
 The address must use HTTPS and point to a manifest in the ESP Web Tools format. The clock uses the `ESP32` build, takes the part at offset 65536 as the application and requires a `sha256` field on it:
 
@@ -190,15 +192,19 @@ tools/sign-update.py keygen
 
 This writes the private key to `private/update-key.pem`, which git ignores, and the public key to `update-key.pub.pem`. Clocks trust the public key they were built with and nothing replaces it later. Keep a backup of the private key. Without it those clocks can never be updated again, and anyone who obtains it can update them.
 
-For each release, put the application file beside the manifest and run:
+For each release:
 
-```sh
-tools/sign-update.py sign release/manifest.json
-```
+1. Raise `CREW_VERSION` in `platformio.ini` and build `crew_auto`.
+2. Copy `.pio/build/crew_auto/firmware.bin` into a release folder under a new name such as `072-firmware.bin`. Files with this extension are cached on the way to the clock, so never reuse a name.
+3. Write `manifest.json` beside it with the new `version` and `path`.
+4. Run `tools/sign-update.py sign release/manifest.json`.
+5. Upload the application file first and the manifest last, into `tsrs-crew/` on the update site.
 
 It fills in `sha256` and `signature` for the application part. The command needs `openssl`. The key is ECDSA P-256.
 
 Without `update-key.pub.pem` the clock relies on HTTPS and the checksum alone. Then anyone who controls the address controls the clocks that use it.
+
+Version 0.7.1 was published this way and installed from the ABOUT page of a clock running 0.7.0, which confirmed it after restarting.
 
 Bench builds exercise this path against the installer files SegmentCrew publishes, trusting a separate key in `tools/bench-update-key.pub.pem`: `crew_ota_test` installs a signed image, `crew_ota_wrong` is signed for a checksum the download does not match, `crew_ota_badsig` carries a signature made for something else, `crew_ota_unsigned` carries none, and `crew_ota_crash` stops at startup to trigger rollback. Only the first may install.
 
@@ -209,7 +215,6 @@ Bench builds exercise this path against the installer files SegmentCrew publishe
 - A real DS3231 module. See [Battery clock module](#battery-clock-module).
 - The hand-set clock's drift over days, and a real board that has never had a network. The bench build only ignores the one it has.
 - A half-lit room. Readings between the two light limits keep the current level.
-- A manifest carrying `sha256` and `signature`, served from a real address. The bench builds had both built in, because that manifest has neither.
 - Third-party terms. Automatic time zone detection uses ipwho.is and time comes from the public NTP pool. Check their terms before selling a product that depends on them.
 
 # Credits and license
