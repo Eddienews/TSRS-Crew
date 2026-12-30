@@ -20,7 +20,7 @@ For PlatformIO, use `pio run -e crew_ili9341` (default) or `pio run -e crew_st77
 
 ## Building from source
 
-1. On Linux, run `chmod +x deploy.sh tools/test-deploy.sh` once after cloning. Follow [Linux build](#linux-build) and [USB and first flash](#usb-and-first-flash). On macOS, use [macOS build and USB upload](#macos-build-and-usb-upload) instead of the Linux commands. Back up the board before replacing its firmware.
+1. On Linux or macOS, run `chmod +x deploy.sh tools/test-deploy.sh` once after cloning. Follow [Linux build](#linux-build) and [USB and first flash](#usb-and-first-flash). On macOS, use [macOS build and USB upload](#macos-build-and-usb-upload) instead of the Linux commands. Back up the board before replacing its firmware.
 2. Use [phone setup](#add-wi-fi-from-a-phone) or the optional private JSON file. A 2.4 GHz network with NTP access is required for initial time sync.
 3. For later uploads, pair the board with deploy.sh as described below.
 
@@ -50,22 +50,22 @@ Normal clock mode does not advertise Bluetooth. Setup uses Espressif Security 1 
 
 The Bluetooth build uses crew_partitions.csv to combine the two original app slots for a larger USB-installed application. NVS and filesystem offsets are unchanged. No OTA update slot is available. Use the full upload command in deploy.sh when moving between firmware layouts.
 
-## One-command deployment on Linux
+## One-command deployment
 
-Connect your paired CYD with a USB data cable and close any serial monitor. Run as your regular Linux user.
+Connect your paired CYD with a USB data cable and close any serial monitor. Run as your regular user.
 
 ```sh
 cd SegmentCrew
 ./deploy.sh
 ```
 
-The script uses the existing .venv and .pio-core, builds the default firmware in platformio.ini and uploads it to the verified USB port. Uploading replaces the running firmware. Leave the cable connected until the script reports completion. If the port needs access, enter your Linux sudo password at the terminal prompt. Only setfacl runs with elevated privileges. Access expires on unplug. No manual activation or port number is needed.
+The script uses the existing .venv and .pio-core, builds the default firmware in platformio.ini and uploads it to the verified USB port. Uploading replaces the running firmware. Leave the cable connected until the script reports completion. On Linux, if the port needs access, enter your sudo password at the terminal prompt. Only setfacl runs with elevated privileges. Access expires on unplug. No manual activation or port number is needed.
 
 - `./deploy.sh --check` checks access and reads the paired ESP32 identity. This resets the board without flashing.
 - `./deploy.sh --build-only` builds without a board.
 - `tools/test-deploy.sh` exercises simulated devices and failure paths.
 
-The script accepts one matching 1A86:7523 adapter and checks the ESP32 MAC against private/cyd.mac before upload. If several adapters match, disconnect the others. A missing or changed device stops deployment. Both authorized CYDs are paired on Linux, one MAC per line. On a fresh installation, complete the Linux setup and first-flash identification below, then save each verified MAC as one colon-separated line in private/cyd.mac. Never pair solely by USB adapter type.
+The script accepts one matching 1A86:7523 adapter and checks the ESP32 MAC against private/cyd.mac before upload. If several adapters match, disconnect the others. A missing or changed device stops deployment. Complete the setup and first-flash identification for your platform below. Save each verified MAC as one colon-separated line in `private/cyd.mac` (create the directory if needed). Never pair solely by USB adapter type.
 
 ## Live crew display
 
@@ -97,7 +97,7 @@ Repeat activation and export in new shells. On Debian without ensurepip, install
 
 ## macOS build and USB upload
 
-`deploy.sh` is Linux-specific (`/dev/ttyUSB*`, GNU stat, setfacl). On macOS, create the same Python environment but run PlatformIO directly. Everything else in this document (Wi-Fi list, phone setup, first-flash identification) applies unchanged.
+Use a USB data cable and close serial monitors. For CH340 adapters on macOS, set `upload_speed = 115200` in the local `[hardware]` section of `platformio.ini` before uploading. This slower setting can help if transfers fail at the default 460800 baud. Keep this adjustment local.
 
 ```sh
 python3 -m venv .venv
@@ -106,42 +106,55 @@ export PLATFORMIO_CORE_DIR="$PWD/.pio-core"
 .venv/bin/pio run
 ```
 
-Connect one CYD with a USB data cable. Find the CH340 port (VID:PID 1a86:7523), which appears as `/dev/cu.usbserial-*`:
+Connect one CYD with a USB data cable. Find the CH340 port (VID:PID 1a86:7523), usually `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial*`:
 
 ```sh
 .venv/bin/python -c "from serial.tools.list_ports import comports; print([p.device for p in comports() if (p.vid, p.pid) == (0x1a86, 0x7523)])"
 ```
 
-Close serial monitors, then upload the default firmware:
+Confirm the adapter by unplugging and reconnecting the CYD. Substitute the observed port below. Record the MAC printed by esptool and confirm the ESP32 has **4 MB** of flash. Stop on any mismatch or error.
 
 ```sh
-PORT=/dev/cu.usbserial-120   # the observed port on your Mac
-.venv/bin/pio run -t upload --upload-port "$PORT"
+PORT=/dev/cu.usbserial-120  # Replace with the port you identified
+.venv/bin/python .pio-core/packages/tool-esptoolpy/esptool.py --port "$PORT" flash_id
 ```
-
-Use `upload_speed = 115200` in platformio.ini on macOS. Apple's CH340 driver drops received bytes during long transfers, which makes high-speed uploads fragile; 115200 is reliable and takes about 100 seconds for the crew image. If an upload is interrupted and the display goes dark, the board is in download mode or half-flashed — run the same upload again to completion. No erase is needed.
-
-Check the boot log with `pio device monitor --port "$PORT" --baud 115200` (tap RESET for a fresh boot). Look for `Segment Crew ... strip=ready`, a DHCP address and `Time synchronized via NTP`. A Wi-Fi failure with `reason=15` indicates a WPA handshake timeout — often a wrong password, but a weak signal or a busy access point can also cause it.
 
 ### Backups and flash reads on macOS
 
-Reading flash is where the driver bug bites. `read_flash` with the stub corrupts data at any baud rate, and the ROM fallback (`--no-stub`) refuses reads at or above `0x200000` on some boards (error 0x109) even on 4 MB parts. Both problems are avoided by using the stub with 256-byte blocks, at the cost of speed (about 10 minutes for 4 MB, MD5-checked by esptool):
+**Uploading replaces the factory firmware. Back it up before the first upload.** Some macOS CH340 setups drop bytes during long reads. This workaround uses 256-byte blocks at 115200 baud and can take around ten minutes. Each run creates a new private directory so earlier backups are preserved.
 
 ```sh
-mkdir -p private && umask 077
 PORT="${PORT:?Set PORT to your CH340 port first}" .venv/bin/python - <<'PY'
-import os, sys
+import os, sys, tempfile
+from pathlib import Path
 sys.path.insert(0, '.pio-core/packages/tool-esptoolpy')
 from esptool.loader import ESPLoader
 ESPLoader.FLASH_SECTOR_SIZE = 256
 import esptool
-sys.argv = ['esptool.py', '--port', os.environ['PORT'], '--baud', '115200',
-            'read_flash', '0', '0x400000', 'private/backup.bin']
-esptool.main()
+os.umask(0o077)
+Path('private').mkdir(exist_ok=True)
+backup = Path(tempfile.mkdtemp(prefix='cyd-', dir='private')) / 'factory.bin'
+args = ['--port', os.environ['PORT'], '--baud', '115200']
+esptool.main(args + ['read_flash', '0', '0x400000', str(backup)])
+if backup.stat().st_size != 4194304:
+    raise SystemExit('Incomplete backup. Stop before uploading.')
+esptool.main(args + ['verify_flash', '0', str(backup)])
+print('Verified backup', backup)
 PY
 ```
 
-Keep the backup private and restore it only to the original board after confirming identity, as described in [USB and first flash](#usb-and-first-flash).
+Wait for **Verified backup** before uploading. Keep that file private with the board’s MAC. Restore only to the original board using the verified file path and matching port.
+
+### Upload on macOS
+
+For a paired clock, follow [one-command deployment](#one-command-deployment). To upload directly to the identified board using PlatformIO, run the following commands.
+
+```sh
+.venv/bin/pio run -t upload --upload-port "${PORT:?Set PORT first}"
+.venv/bin/pio device monitor --port "$PORT" --baud 115200
+```
+
+Tap RESET for a fresh boot log. Look for `Segment Crew ... strip=ready` and, after Wi-Fi setup, a DHCP address and `Time synchronized via NTP`. A Wi-Fi failure with `reason=15` indicates a WPA handshake timeout. Check the password and signal strength. If an upload is interrupted, retry on the same verified board without erasing flash.
 
 ## Milestone 5 Wi-Fi list
 
