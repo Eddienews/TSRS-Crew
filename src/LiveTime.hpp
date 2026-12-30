@@ -17,8 +17,8 @@ inline bool next(bool online, tm &local) {
     if (online && !wasOnline) {
         sntp_set_sync_interval(syncIntervalMs);
         sntp_set_time_sync_notification_cb([](timeval *) { received = true; });
-        const char *zone = clockcfg::timezone ? clockcfg::timezone : scene::sydney;
-        const char *ntp = clockcfg::ntp ? clockcfg::ntp : "au.pool.ntp.org";
+        const char *zone = clockcfg::timezone ? clockcfg::timezone : scene::fallbackZone;
+        const char *ntp = clockcfg::ntp ? clockcfg::ntp : scene::fallbackNtp;
         configTzTime(zone, ntp, "pool.ntp.org", "time.google.com");
         Serial.printf("Time requesting NTP, interval %u seconds\n",sntp_get_sync_interval()/1000u);
     }

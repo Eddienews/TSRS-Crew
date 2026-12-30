@@ -305,7 +305,7 @@ bool splash() {
     if(elapsed>=splashMs) {
         starting=false;
         Serial.printf("Splash %s finished after %u ms, zone source %s\n",version,elapsed,
-                      clockcfg::timezone ? "JSON" : autozone::active ? "Wi-Fi" : "Sydney fallback");
+                      clockcfg::timezone ? "JSON" : autozone::active ? "Wi-Fi" : scene::fallbackLog);
         lcd.fillScreen(look->paper);
         paint(scene::format(0,0),true,-crew::lead-1);
         header(readout::Line{});
@@ -321,7 +321,7 @@ bool splash() {
                        detected ? "Time zone from Wi-Fi" :
                        pending ? "Checking Wi-Fi zone" : "Time zone fallback";
     const char *zone=manual ? clockcfg::timezone : detected ? autozone::active->name :
-                     pending ? "Sydney until confirmed" : "Australia/Sydney";
+                     pending ? scene::fallbackPending : scene::fallbackName;
     const char *wifi=online ? "Wi-Fi connected" : network::state==network::Offline ?
                      "Wi-Fi offline" : "Wi-Fi connecting";
 #ifdef CREW_TOUCH_MENU

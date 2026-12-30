@@ -5,6 +5,16 @@
 namespace scene {
 // First Sunday in October at 02:00 standard until first Sunday in April at 03:00 daylight.
 constexpr char sydney[] = "AEST-10AEDT,M10.1.0/2,M4.1.0/3";
+// The zone used until the network names one, and when it cannot.
+#ifdef CREW_TOUCH_MENU
+constexpr char fallbackZone[] = "EST5EDT,M3.2.0,M11.1.0";
+constexpr char fallbackName[] = "America/New_York", fallbackNtp[] = "pool.ntp.org";
+constexpr char fallbackPending[] = "New York until confirmed", fallbackLog[] = "New York fallback";
+#else
+constexpr char fallbackZone[] = "AEST-10AEDT,M10.1.0/2,M4.1.0/3";
+constexpr char fallbackName[] = "Australia/Sydney", fallbackNtp[] = "au.pool.ntp.org";
+constexpr char fallbackPending[] = "Sydney until confirmed", fallbackLog[] = "Sydney fallback";
+#endif
 // 12-hour faces leave the tens place empty before ten o'clock.
 inline Face format12(unsigned hour, unsigned minute) {
     unsigned h=hour%12 ? hour%12 : 12;

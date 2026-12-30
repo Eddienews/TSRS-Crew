@@ -104,7 +104,7 @@ This was written from the DS3231 data sheet and has run only on a board with no 
 With Wi-Fi the clock takes its time from NTP every ten minutes. It then asks [ipwho.is](https://ipwhois.io/documentation) over HTTPS which time zone its public address is in, and applies that zone's daylight saving rules from a table built into the firmware. The service sees the public IP address and nothing else about the clock.
 
 - A VPN or a mobile provider can place the clock in the wrong zone.
-- If the lookup fails the clock uses Australia/Sydney and tries again after ten minutes.
+- Until the lookup answers, and if it fails, the clock uses America/New_York. It tries again after ten minutes.
 - To fix the zone, the time server or the default date format at build time, create `clock.local.json` beside `platformio.ini`. [clock.example.json](clock.example.json) shows the three settings. `timezone` is a POSIX TZ rule such as `BRT3` or `EST5EDT,M3.2.0,M11.1.0`.
 
 # Building the firmware

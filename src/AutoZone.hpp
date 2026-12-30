@@ -14,7 +14,7 @@ static bool changed=false;
 
 inline void localTime(time_t utc, tm &local) {
     if (!active) {
-        localtime_r(&utc,&local); // Manual POSIX TZ or Sydney
+        localtime_r(&utc,&local); // Manual POSIX TZ or the fallback zone
         return;
     }
     time_t adjusted=utc+zones::offset(*active,utc);
@@ -85,7 +85,7 @@ inline void tick(bool online, bool connected, bool synced) {
             changed=next!=active;
             active=next;
             if (active) Serial.printf("Zone detected via Wi-Fi %s\n",active->name);
-            else Serial.println("Zone lookup failed, using Sydney fallback");
+            else Serial.printf("Zone lookup failed, using %s\n",scene::fallbackLog);
         }
     }
     if (online && synced && lookup.start(millis())) {
@@ -93,7 +93,7 @@ inline void tick(bool online, bool connected, bool synced) {
             lookup.finish(false);
             changed=active!=nullptr;
             active=nullptr;
-            Serial.println("Zone task unavailable, using Sydney fallback");
+            Serial.printf("Zone task unavailable, using %s\n",scene::fallbackLog);
         }
     }
 }
