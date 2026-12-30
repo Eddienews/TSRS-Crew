@@ -1,4 +1,4 @@
-# TSRS Crew · v0.7.2-beta
+# TSRS Crew · v0.7.3-beta
 
 TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the time every minute. It runs on a 2.8-inch ESP32 touch display board and is meant for a 3D-printed case.
 
@@ -101,10 +101,11 @@ This was written from the DS3231 data sheet and has run only on a board with no 
 
 ## Time zone
 
-With Wi-Fi the clock takes its time from NTP every ten minutes. It then asks [ipwho.is](https://ipwhois.io/documentation) over HTTPS which time zone its public address is in, and applies that zone's daylight saving rules from a table built into the firmware. The service sees the public IP address and nothing else about the clock.
+With Wi-Fi the clock takes its time from [Google Public NTP](https://developers.google.com/time) when it connects and then about every three hours. It then asks [ipwho.is](https://ipwhois.io/documentation) over HTTPS which time zone its public address is in, and applies that zone's daylight saving rules from a table built into the firmware. The service sees the public IP address and nothing else about the clock.
 
 - A VPN or a mobile provider can place the clock in the wrong zone.
 - Until the lookup answers, and if it fails, the clock uses America/New_York. It tries again after ten minutes.
+- The time service and the zone lookup are free services with no guarantee of availability. The clock keeps running on its own if either is unreachable.
 - To fix the zone, the time server or the default date format at build time, create `clock.local.json` beside `platformio.ini`. [clock.example.json](clock.example.json) shows the three settings. `timezone` is a POSIX TZ rule such as `BRT3` or `EST5EDT,M3.2.0,M11.1.0`.
 
 # Building the firmware
@@ -215,7 +216,7 @@ Bench builds exercise this path against the installer files SegmentCrew publishe
 - A real DS3231 module. See [Battery clock module](#battery-clock-module).
 - The hand-set clock's drift over days, and a real board that has never had a network. The bench build only ignores the one it has.
 - A half-lit room. Readings between the two light limits keep the current level.
-- Third-party terms. Automatic time zone detection uses ipwho.is and time comes from the public NTP pool. Check their terms before selling a product that depends on them.
+- Third-party terms in writing. Google states its time service may be used in commercial products. ipwho.is advertises commercial use of its free endpoint, 1,000 requests a day per address, but its terms speak of personal or internal business use. Ask them before selling in volume.
 
 # Credits and license
 

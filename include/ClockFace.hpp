@@ -8,11 +8,16 @@ constexpr char sydney[] = "AEST-10AEDT,M10.1.0/2,M4.1.0/3";
 // The zone used until the network names one, and when it cannot.
 #ifdef CREW_TOUCH_MENU
 constexpr char fallbackZone[] = "EST5EDT,M3.2.0,M11.1.0";
-constexpr char fallbackName[] = "America/New_York", fallbackNtp[] = "pool.ntp.org";
+constexpr char fallbackName[] = "America/New_York";
+// Google allows its time service in products. The NTP Pool does not allow its
+// plain names as a product default, and Google advises against mixing the two.
+constexpr char fallbackNtp[] = "time.google.com", secondNtp[] = "time2.google.com";
+constexpr char thirdNtp[] = "time3.google.com";
 constexpr char fallbackPending[] = "New York until confirmed", fallbackLog[] = "New York fallback";
 #else
 constexpr char fallbackZone[] = "AEST-10AEDT,M10.1.0/2,M4.1.0/3";
 constexpr char fallbackName[] = "Australia/Sydney", fallbackNtp[] = "au.pool.ntp.org";
+constexpr char secondNtp[] = "pool.ntp.org", thirdNtp[] = "time.google.com";
 constexpr char fallbackPending[] = "Sydney until confirmed", fallbackLog[] = "Sydney fallback";
 #endif
 // 12-hour faces leave the tens place empty before ten o'clock.

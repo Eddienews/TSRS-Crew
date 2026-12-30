@@ -5,7 +5,14 @@
 #include "AutoZone.hpp"
 
 namespace live {
-constexpr uint32_t syncIntervalMs=10u*60u*1000u;
+#ifdef CREW_TOUCH_MENU
+// Public time services ask for hours between requests, not minutes, and for
+// clocks not to ask in step with each other. The clock drifts well under a
+// second in this time.
+constexpr uint32_t syncIntervalMs=3u*60u*60u*1000u, syncSpreadMs=30u*60u*1000u;
+#else
+constexpr uint32_t syncIntervalMs=10u*60u*1000u, syncSpreadMs=0;
+#endif
 static std::atomic<bool> synced{false};
 static std::atomic<bool> received{false};
 static std::atomic<bool> manual{false}; // Set on the menu, not by the network.
@@ -15,12 +22,12 @@ inline bool next(bool online, tm &local) {
     static bool wasOnline = false;
     static time_t previous = 0;
     if (online && !wasOnline) {
-        sntp_set_sync_interval(syncIntervalMs);
+        sntp_set_sync_interval(syncIntervalMs+(syncSpreadMs ? esp_random()%syncSpreadMs : 0));
         sntp_set_time_sync_notification_cb([](timeval *) { received = true; });
         const char *zone = clockcfg::timezone ? clockcfg::timezone : scene::fallbackZone;
         const char *ntp = clockcfg::ntp ? clockcfg::ntp : scene::fallbackNtp;
-        configTzTime(zone, ntp, "pool.ntp.org", "time.google.com");
-        Serial.printf("Time requesting NTP, interval %u seconds\n",sntp_get_sync_interval()/1000u);
+        configTzTime(zone, ntp, scene::secondNtp, scene::thirdNtp);
+        Serial.printf("Time requesting NTP from %s, interval %u seconds\n",ntp,sntp_get_sync_interval()/1000u);
     }
     const bool connected=online && !wasOnline;
     wasOnline = online;
