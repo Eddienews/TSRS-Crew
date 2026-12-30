@@ -1,4 +1,4 @@
-# TSRS Crew · v0.7.1-beta
+# TSRS Crew · v0.7.2-beta
 
 TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the time every minute. It runs on a 2.8-inch ESP32 touch display board and is meant for a 3D-printed case.
 
@@ -46,7 +46,7 @@ In 12-hour mode the tens place is empty before ten o'clock and there is no AM or
 
 A clock with no saved network starts in setup by itself. Otherwise open it from the menu (**Wi-Fi**, twice) or hold **BOOT** for two seconds.
 
-1. The screen shows a QR code, a network name such as `Crew-9298` and an eight-character password. Scan the code with the phone camera, or join that network by hand.
+1. The screen shows a QR code, a network name such as `TSRS-9298` and an eight-character password. Scan the code with the phone camera, or join that network by hand.
 2. The phone opens the setup page. If it does not, browse to `192.168.4.1`.
 3. Pick the home network, enter its password and choose **Connect the clock**.
 4. The clock joins the network, saves it and restarts. A wrong password is reported on the page and on the screen, and nothing is saved.

@@ -587,11 +587,11 @@ void wifiPortal() {
     }
 
     char qr[64];
-    TEST_ASSERT_TRUE(wifiQr("Crew-1A2B","abcd2345",qr,sizeof(qr)));
-    TEST_ASSERT_EQUAL_STRING("WIFI:T:WPA;S:Crew-1A2B;P:abcd2345;;",qr);
+    TEST_ASSERT_TRUE(wifiQr("TSRS-1A2B","abcd2345",qr,sizeof(qr)));
+    TEST_ASSERT_EQUAL_STRING("WIFI:T:WPA;S:TSRS-1A2B;P:abcd2345;;",qr);
     TEST_ASSERT_TRUE(wifiQr("a;b","c:d\\",qr,sizeof(qr)));
     TEST_ASSERT_EQUAL_STRING("WIFI:T:WPA;S:a\\;b;P:c\\:d\\\\;;",qr);
-    TEST_ASSERT_FALSE(wifiQr("Crew-1A2B","abcd2345",qr,20));
+    TEST_ASSERT_FALSE(wifiQr("TSRS-1A2B","abcd2345",qr,20));
     TEST_ASSERT_EQUAL_STRING("",qr);
 }
 

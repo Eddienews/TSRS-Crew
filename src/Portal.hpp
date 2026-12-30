@@ -302,7 +302,7 @@ inline void begin(TFT_eSPI &lcd,bool mayCancel,bool first=false) {
     WiFi.mode(WIFI_AP_STA);
     uint8_t mac[6];
     esp_wifi_get_mac(WIFI_IF_STA,mac);
-    snprintf(apName,sizeof(apName),"Crew-%02X%02X",mac[4],mac[5]);
+    snprintf(apName,sizeof(apName),"TSRS-%02X%02X",mac[4],mac[5]);
     // The radio is running, so esp_random() is seeded from hardware noise.
     static const char alphabet[]="abcdefghjkmnpqrstuvwxyz23456789";
     for(int i=0;i<8;++i) apPassword[i]=alphabet[esp_random()%(sizeof(alphabet)-1)];
