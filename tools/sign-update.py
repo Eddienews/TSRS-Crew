@@ -2,7 +2,7 @@
 """Create the update signing key, or add a checksum and signature to a manifest.
 
   tools/sign-update.py keygen
-  tools/sign-update.py sign docs/manifest.json
+  tools/sign-update.py sign release/manifest.json
   tools/sign-update.py message VERSION SHA256
 
 The private key stays in private/, which git ignores. Keep a copy somewhere

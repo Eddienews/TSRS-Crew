@@ -214,4 +214,4 @@ Bench builds exercise this path against the installer files SegmentCrew publishe
 
 # Credits and license
 
-TSRS Crew is built on [SegmentCrew](https://github.com/pcupit/SegmentCrew) v0.6.2-beta by Peter Cupit and contributors, which provides the clock animation and the firmware this work started from. That code is used under the [MIT license](LICENSE). Its own documentation is kept in [SEGMENTCREW.md](SEGMENTCREW.md), and its build environments, tools and installer files remain in this repository unchanged. Libraries and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+TSRS Crew is built on [SegmentCrew](https://github.com/pcupit/SegmentCrew) v0.6.2-beta by Peter Cupit and contributors, which provides the clock animation and the firmware this work started from. That code is used under the [MIT license](LICENSE). Its own documentation is kept in [SEGMENTCREW.md](SEGMENTCREW.md), and its build environments and tools remain in this repository. Its browser installer and published firmware are not included. Libraries and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md), with the license texts in [NOTICES.txt](NOTICES.txt).
