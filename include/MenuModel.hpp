@@ -13,9 +13,10 @@ inline bool same(const Settings &a,const Settings &b) {
     return a.twelveHour==b.twelveHour && a.date==b.date && a.light==b.light;
 }
 
-// A 40-pixel title, three 50-pixel rows and a 50-pixel bar holding Done.
-enum Target : int8_t { None=-1, Hours, Date, Light, Done };
-constexpr int titleHeight=40, rowHeight=50, rows=3;
+// A 40-pixel title, four 40-pixel rows and a 40-pixel bar holding Done.
+// Wifi is an action, not a value: it restarts the clock into Wi-Fi setup.
+enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Done };
+constexpr int titleHeight=40, rowHeight=40, rows=4;
 inline Target hit(int x,int y) {
     if(x<0 || x>=320 || y<titleHeight || y>=240) return None;
     int row=(y-titleHeight)/rowHeight;
@@ -29,14 +30,15 @@ inline void advance(Settings &s,Target target) {
 }
 
 inline const char *label(Target target) {
-    return target==Hours ? "Hours" : target==Date ? "Date" : "Light";
+    return target==Hours ? "Hours" : target==Date ? "Date" : target==Light ? "Light" : "Wi-Fi";
 }
 
 inline const char *value(const Settings &s,Target target) {
     static const char *const hours[]={"24-hour","12-hour"};
     static const char *const dates[]={"DD/MM/YYYY","MM/DD/YYYY","YYYY-MM-DD"};
     static const char *const lights[]={"Auto","Bright","Dim"};
-    return target==Hours ? hours[s.twelveHour] : target==Date ? dates[s.date] : lights[s.light];
+    return target==Hours ? hours[s.twelveHour] : target==Date ? dates[s.date] :
+           target==Light ? lights[s.light] : "Set up";
 }
 }
 

@@ -19,6 +19,7 @@
 #error "CREW_TOUCH_MENU needs CREW_AUTO_LIGHT for its Light setting"
 #endif
 #include "Menu.hpp"
+#include "KnownWifi.hpp"
 #endif
 
 namespace {
@@ -382,11 +383,24 @@ void setup() {
     lcd.init();
     lcd.setRotation(PANEL_ROTATION);
 #endif
+#ifdef CREW_TOUCH_CALIBRATE
+    touch::begin();
+    touch::calibrate(lcd);
+#endif
     lcd.fillScreen(dark);
     if(phone::load()) {
         phone::begin(lcd);
         return;
     }
+#ifdef CREW_TOUCH_MENU
+    // A clock with no network cannot show the time, so offer setup at once.
+    const bool unconfigured=!phone::profiles.count && !known::count;
+    if(portal::requested() || unconfigured) {
+        esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
+        portal::begin(lcd,!unconfigured);
+        return;
+    }
+#endif
     phone::screen=&lcd;
     pinMode(CREW_SETUP_BUTTON,INPUT_PULLUP);
     esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
@@ -414,6 +428,13 @@ void loop() {
         delay(10);
         return;
     }
+#ifdef CREW_TOUCH_MENU
+    if(portal::active) {
+        portal::tick();
+        delay(2);
+        return;
+    }
+#endif
     phone::button();
     usbwifi::tick();
     network::tick(millis());

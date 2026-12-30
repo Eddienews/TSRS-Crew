@@ -47,6 +47,41 @@ inline Raw sample() {
     return {x,y,z1+4095-z2};
 }
 
+#ifdef CREW_TOUCH_CALIBRATE
+// Bench aid: shows four targets and logs the raw reading at each, for
+// working out CREW_TOUCH_CALIBRATION. Needs <TFT_eSPI.h> before this header.
+inline void calibrate(TFT_eSPI &lcd) {
+    const int targets[][2]={{20,20},{300,20},{300,220},{20,220}};
+    lcd.setTextDatum(MC_DATUM);
+    lcd.setTextSize(2);
+    for(const auto &target : targets) {
+        lcd.fillScreen(TFT_BLACK);
+        lcd.setTextColor(TFT_WHITE,TFT_BLACK);
+        lcd.drawString("Press the cross",160,120);
+        lcd.drawFastHLine(target[0]-12,target[1],25,TFT_WHITE);
+        lcd.drawFastVLine(target[0],target[1]-12,25,TFT_WHITE);
+        long x=0,y=0,z=0;
+        int taken=0;
+        while(taken<16) {
+            delay(15);
+            Raw raw=sample();
+            if(digitalRead(irq)==LOW && raw.z>=pressure) {
+                x+=raw.x; y+=raw.y; z+=raw.z;
+                ++taken;
+            } else x=y=z=taken=0;
+        }
+        Serial.printf("Calibrate target %d,%d raw x=%ld y=%ld z=%ld\n",target[0],target[1],x/16,y/16,z/16);
+        lcd.fillScreen(TFT_BLACK);
+        lcd.drawString("Release",160,120);
+        for(int quiet=0;quiet<20;) {
+            delay(15);
+            quiet=sample().z<pressure ? quiet+1 : 0;
+        }
+    }
+    lcd.setTextDatum(TL_DATUM);
+}
+#endif
+
 struct Tap {
     bool fresh; // True once per press.
     touchmap::Point at;

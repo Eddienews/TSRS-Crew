@@ -7,6 +7,7 @@
 #include "Zones.hpp"
 #include "Brightness.hpp"
 #include "MenuModel.hpp"
+#include "PortalModel.hpp"
 #include <stdlib.h>
 #include <initializer_list>
 using namespace scene;
@@ -433,10 +434,12 @@ void touchMenu() {
     using namespace menu;
     TEST_ASSERT_EQUAL(None,hit(160,20));
     TEST_ASSERT_EQUAL(Hours,hit(0,40));
-    TEST_ASSERT_EQUAL(Hours,hit(319,89));
-    TEST_ASSERT_EQUAL(Date,hit(160,90));
-    TEST_ASSERT_EQUAL(Light,hit(160,189));
-    TEST_ASSERT_EQUAL(Done,hit(160,190));
+    TEST_ASSERT_EQUAL(Hours,hit(319,79));
+    TEST_ASSERT_EQUAL(Date,hit(160,80));
+    TEST_ASSERT_EQUAL(Light,hit(160,159));
+    TEST_ASSERT_EQUAL(Wifi,hit(160,160));
+    TEST_ASSERT_EQUAL(Wifi,hit(160,199));
+    TEST_ASSERT_EQUAL(Done,hit(160,200));
     TEST_ASSERT_EQUAL(Done,hit(5,239));
     TEST_ASSERT_EQUAL(None,hit(320,100));
     Settings s;
@@ -451,6 +454,7 @@ void touchMenu() {
         }
     }
     advance(s,Done);
+    advance(s,Wifi);
     TEST_ASSERT_TRUE(same(s,Settings{}));
     Settings bad;
     bad.date=3;
@@ -502,11 +506,59 @@ void twelveHour() {
     TEST_ASSERT_EQUAL_STRING("00:05:07",line.clock);
 }
 
+void wifiPortal() {
+    using namespace portalmodel;
+    TEST_ASSERT_TRUE(passwordOk("",0));
+    TEST_ASSERT_FALSE(passwordOk("1234567",7));
+    TEST_ASSERT_TRUE(passwordOk("12345678",8));
+    char longest[65];
+    memset(longest,'z',64);
+    longest[64]=0;
+    TEST_ASSERT_TRUE(passwordOk(longest,63));
+    TEST_ASSERT_FALSE(passwordOk(longest,64));
+    memset(longest,'A',64);
+    TEST_ASSERT_TRUE(passwordOk(longest,64));
+    TEST_ASSERT_FALSE(passwordOk("1234\n5678",9));
+    TEST_ASSERT_FALSE(passwordOk("1234\0005678",9));
+
+    // A hostile network name reaches the page as inert hex and survives the
+    // round trip through the same decoder USB setup uses.
+    const char name[]="<img src=x onerror=alert(1)>\"'";
+    char encoded[65], decoded[33];
+    hex(name,strlen(name),encoded);
+    for(const char *c=encoded;*c;++c) TEST_ASSERT_TRUE((*c>='0' && *c<='9') || (*c>='a' && *c<='f'));
+    TEST_ASSERT_TRUE(usbwifi::decode(encoded,strlen(encoded),decoded));
+    TEST_ASSERT_EQUAL_STRING(name,decoded);
+    char full[33], wide[65];
+    memset(full,0xe9,32);
+    full[32]=0;
+    hex(full,32,wide);
+    TEST_ASSERT_TRUE(usbwifi::decode(wide,64,decoded));
+    TEST_ASSERT_EQUAL_MEMORY(full,decoded,33);
+
+    TEST_ASSERT_EQUAL_STRING("The clock cannot see that network.",why(201));
+    TEST_ASSERT_EQUAL_STRING("The password looks wrong.",why(15));
+    TEST_ASSERT_EQUAL_STRING("The network did not answer.",why(0));
+    for(unsigned code : {0u,2u,8u,15u,201u,202u,204u}) {
+        TEST_ASSERT_TRUE(strlen(brief(code))<=26);
+        TEST_ASSERT_NULL(strchr(why(code),'"'));
+    }
+
+    char qr[64];
+    TEST_ASSERT_TRUE(wifiQr("Crew-1A2B","abcd2345",qr,sizeof(qr)));
+    TEST_ASSERT_EQUAL_STRING("WIFI:T:WPA;S:Crew-1A2B;P:abcd2345;;",qr);
+    TEST_ASSERT_TRUE(wifiQr("a;b","c:d\\",qr,sizeof(qr)));
+    TEST_ASSERT_EQUAL_STRING("WIFI:T:WPA;S:a\\;b;P:c\\:d\\\\;;",qr);
+    TEST_ASSERT_FALSE(wifiQr("Crew-1A2B","abcd2345",qr,20));
+    TEST_ASSERT_EQUAL_STRING("",qr);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(usbSetup);
     RUN_TEST(nightBacklight);
     RUN_TEST(touchMenu);
+    RUN_TEST(wifiPortal);
     RUN_TEST(twelveHour);
     RUN_TEST(automaticOffsets);
     RUN_TEST(lookupRetries);
