@@ -10,7 +10,7 @@ constexpr int nightDuty=brightness::full*CREW_LIGHT_NIGHT_PERCENT/100;
 static brightness::Sensor sensor;
 static int filteredMv=-1, duty=brightness::full;
 static bool ready=false;
-static uint8_t mode=0; // 0 = follow the sensor, 1 = always bright, 2 = always dim
+static uint8_t mode=0; // 0 = follow the sensor, 1 = always bright, 2 = always dim, 3 = off
 
 inline void begin() {
     pinMode(sensorPin,INPUT);
@@ -36,7 +36,7 @@ inline void tick(uint32_t now) {
         if(brightness::update(sensor,filteredMv,now,limits)!=was)
             Serial.printf("Light %s at %d mV\n",sensor.night?"night":"day",filteredMv);
     }
-    const int goal=mode==1 ? brightness::full : mode==2 ? nightDuty :
+    const int goal=mode==1 ? brightness::full : mode==2 ? nightDuty : mode==3 ? 0 :
                    sensor.night ? nightDuty : brightness::full;
     if(now-stepped>=40 && duty!=goal) {
         stepped=now;

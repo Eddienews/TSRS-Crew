@@ -15,16 +15,21 @@ struct Settings {
     uint8_t alarmOn=0;    // Rings every day at the time below
     uint8_t alarmHour=7;  // 0 to 23, whatever the display format
     uint8_t alarmMinute=0;
+    uint8_t night=0;      // nightmodel::Mode: 0 = off, 1 = dim, 2 = screen off
+    uint8_t nightFrom=22; // Hour it begins
+    uint8_t nightUntil=7; // Hour it ends
 };
 inline bool valid(const Settings &s) {
     return s.twelveHour<2 && s.date<3 && s.light<3 &&
            s.theme<themes::paletteCount && s.crew<themes::outfitCount &&
-           s.alarmOn<2 && s.alarmHour<24 && s.alarmMinute<60;
+           s.alarmOn<2 && s.alarmHour<24 && s.alarmMinute<60 &&
+           s.night<3 && s.nightFrom<24 && s.nightUntil<24;
 }
 inline bool same(const Settings &a,const Settings &b) {
     return a.twelveHour==b.twelveHour && a.date==b.date && a.light==b.light &&
            a.theme==b.theme && a.crew==b.crew && a.alarmOn==b.alarmOn &&
-           a.alarmHour==b.alarmHour && a.alarmMinute==b.alarmMinute;
+           a.alarmHour==b.alarmHour && a.alarmMinute==b.alarmMinute &&
+           a.night==b.night && a.nightFrom==b.nightFrom && a.nightUntil==b.nightUntil;
 }
 
 // A 40-pixel title, four 40-pixel rows and a 40-pixel bar holding More and
@@ -33,20 +38,22 @@ inline bool same(const Settings &a,const Settings &b) {
 // burst of the alarm sound, and a check for newer firmware. Version only
 // shows what the clock is running. The Set targets change the clock itself
 // and TimeSource says where its time came from. ZonePick chooses the time
-// zone, and the two rows under it show what the clock is using.
+// zone, and the two rows under it show what the clock is using. The Night
+// targets dim the screen or switch it off between two hours.
 enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
                        AlarmOn, AlarmHour, AlarmMinute, AlarmTest,
                        SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource, ClockChip,
-                       ZonePick, ZoneOffset, ZoneSource,
+                       ZonePick, ZoneOffset, ZoneSource, NightMode, NightFrom, NightUntil,
                        Version, Update, More, Done };
-constexpr int titleHeight=40, rowHeight=40, rows=4, pages=7, timePage=3, zonePage=5;
+constexpr int titleHeight=40, rowHeight=40, rows=4, pages=8, nightPage=3, timePage=4, zonePage=6;
 constexpr Target layout[pages][rows]={{Hours,Date,Light,Wifi},{Theme,Crew,None,None},
                                       {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
+                                      {NightMode,NightFrom,NightUntil,None},
                                       {SetHour,SetMinute,TimeSource,None},
                                       {SetDay,SetMonth,SetYear,None},
                                       {ZonePick,ZoneOffset,ZoneSource,None},
                                       {Version,Update,ClockChip,None}};
-constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","TIME","DATE","ZONE","ABOUT"};
+constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","NIGHT","TIME","DATE","ZONE","ABOUT"};
 static const char *about=""; // Firmware version text, set at startup.
 
 // What the TIME and DATE pages show. The network sets the clock while it is
@@ -101,6 +108,7 @@ inline void offsetText(long seconds) {
 inline bool wide(Target target) { return target==ZonePick; }
 inline bool stepper(Target target) {
     return target==AlarmHour || target==AlarmMinute || wide(target) ||
+           target==NightFrom || target==NightUntil ||
            (timeField(target) && !timeLocked);
 }
 constexpr int minusX=170, valueX=236, plusX=298, wideMinusX=34, widePlusX=286;
@@ -125,6 +133,9 @@ inline void advance(Settings &s,Target target,int by=1) {
     if(target==AlarmOn) s.alarmOn=!s.alarmOn;
     else if(target==AlarmHour) s.alarmHour=uint8_t((s.alarmHour+24+by)%24);
     else if(target==AlarmMinute) s.alarmMinute=uint8_t((s.alarmMinute-s.alarmMinute%5+60+5*by)%60);
+    else if(target==NightMode) s.night=(s.night+1)%3;
+    else if(target==NightFrom) s.nightFrom=uint8_t((s.nightFrom+24+by)%24);
+    else if(target==NightUntil) s.nightUntil=uint8_t((s.nightUntil+24+by)%24);
     else if(target==ZonePick) zoneChoice=(zoneChoice+(cityCount+1)+by%(cityCount+1))%(cityCount+1);
     else if(target==Hours) s.twelveHour=(s.twelveHour+1)%2;
     else if(target==Date) s.date=(s.date+1)%3;
@@ -140,6 +151,7 @@ inline const char *label(Target target) {
            target==AlarmMinute ? "Minute" : target==AlarmTest ? "Sound" :
            target==SetHour ? "Hour" : target==SetMinute ? "Minute" : target==SetDay ? "Day" :
            target==SetMonth ? "Month" : target==SetYear ? "Year" : target==TimeSource ? "Set by" : target==ClockChip ? "Clock chip" :
+           target==NightMode ? "Screen" : target==NightFrom ? "From" : target==NightUntil ? "Until" :
            target==ZonePick ? "" : target==ZoneOffset ? "Offset" : target==ZoneSource ? "From" :
            target==Version ? "Version" : "Update";
 }
@@ -159,8 +171,11 @@ inline const char *value(const Settings &s,Target target) {
     if(target==ZonePick) return zoneChoice>0 && zoneChoice<=cityCount ? cities[zoneChoice-1].label : "Automatic";
     if(target==ZoneOffset) return zoneOffset;
     if(target==ZoneSource) return froms[zoneFrom%5];
-    if(target==AlarmHour || target==SetHour) {
-        const int hour=target==SetHour ? wall.hour : s.alarmHour;
+    static const char *const nights[]={"Normal","Dim","Off"};
+    if(target==NightMode) return nights[s.night%3];
+    if(target==AlarmHour || target==SetHour || target==NightFrom || target==NightUntil) {
+        const int hour=target==SetHour ? wall.hour : target==NightFrom ? s.nightFrom :
+                       target==NightUntil ? s.nightUntil : s.alarmHour;
         if(s.twelveHour) snprintf(number,sizeof(number),"%d %s",hour%12 ? hour%12 : 12,
                                   hour<12 ? "AM" : "PM");
         else snprintf(number,sizeof(number),"%02d",hour);

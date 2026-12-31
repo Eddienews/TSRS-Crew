@@ -5,6 +5,7 @@ TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes
 | Feature | What it does |
 | --- | --- |
 | [Touch menu](#touch-menu) | Tap the clock to change hour format, date format, backlight, theme, crew and alarm. |
+| [Night mode](#night-mode) | Dims the screen or switches it off between two hours. A touch lights it. |
 | [Wi-Fi setup from a phone](#wi-fi-setup-from-a-phone) | The clock opens its own network and serves a setup page. No app. |
 | [Themes and crews](#themes-and-crews) | Four colour themes and three kinds of worker, in any combination. |
 | [Alarm](#alarm) | One daily alarm on the speaker connector. |
@@ -36,6 +37,7 @@ Tap the clock to open the menu. Tap a row to change it. The left button at the b
 | SETTINGS | **Hours** 24-hour or 12-hour. **Date** DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. **Light** Auto, Bright or Dim. **Wi-Fi** starts setup after a second tap. |
 | LOOK | **Theme** and **Crew**, with a preview below. |
 | ALARM | **Alarm** on or off. **Hour** and **Minute** with minus and plus buttons. **Sound** plays a short test. |
+| NIGHT | **Screen** Normal, Dim or Off between the **From** and **Until** hours. |
 | TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand, Battery or Not set. |
 | DATE | **Day**, **Month** and **Year**. |
 | ZONE | **Automatic** or one of 52 cities, chosen with **-** and **+**. **Offset** and **From** show what the clock is using. |
@@ -65,6 +67,14 @@ The board has an amplifier on GPIO26 and a two-pin **SPEAK** connector, but no s
 Hold a minus or plus button to keep it moving.
 
 The alarm rings every day at the chosen time while it is on. A bell appears in the header. Ringing is four beeps a second with the backlight at full. A tap or a BOOT press stops it, and it stops by itself after two minutes. There is no snooze, weekday choice or volume control. Minutes are set in steps of five. The clock must have its time, from Wi-Fi or [set by hand](#use-without-wi-fi), since it was powered on.
+
+## Night mode
+
+The NIGHT page dims the screen or switches it off between two hours each day, 22 to 07 unless changed. **Dim** holds the low backlight level whatever the room light. **Off** switches the backlight off, and a touch lights the screen dimly for ten seconds without opening the menu. A second touch while it is lit opens the menu.
+
+- A ringing alarm lights the screen fully until it stops.
+- The clock must have the time. Until it does, night mode does nothing.
+- Equal **From** and **Until** hours give no night at all.
 
 ## Use without Wi-Fi
 

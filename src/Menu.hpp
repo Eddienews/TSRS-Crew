@@ -208,6 +208,9 @@ inline State close(TFT_eSPI &lcd) {
                       value(settings::now,Date),value(settings::now,Light),
                       value(settings::now,Theme),value(settings::now,Crew),
                       value(settings::now,AlarmOn),settings::now.alarmHour,settings::now.alarmMinute);
+    if(!same(before,settings::now))
+        Serial.printf("Night screen=%s from %02d until %02d\n",value(settings::now,NightMode),
+                      settings::now.nightFrom,settings::now.nightUntil);
     return JustClosed;
 }
 

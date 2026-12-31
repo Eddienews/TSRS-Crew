@@ -11,6 +11,7 @@
 #include "AlarmModel.hpp"
 #include "UpdateModel.hpp"
 #include "RtcModel.hpp"
+#include "NightModel.hpp"
 #include <stdlib.h>
 #include <stddef.h>
 #include <initializer_list>
@@ -387,6 +388,67 @@ void zoneMenu() {
     zoneChoice=0;
 }
 
+void nightMode() {
+    using namespace menu;
+    using namespace nightmodel;
+    // 22:00 to 07:00 passes midnight.
+    TEST_ASSERT_FALSE(within(21,22,7));
+    TEST_ASSERT_TRUE(within(22,22,7));
+    TEST_ASSERT_TRUE(within(0,22,7));
+    TEST_ASSERT_TRUE(within(6,22,7));
+    TEST_ASSERT_FALSE(within(7,22,7));
+    TEST_ASSERT_FALSE(within(12,22,7));
+    // A span inside one day, and no span at all.
+    TEST_ASSERT_TRUE(within(13,13,15));
+    TEST_ASSERT_TRUE(within(14,13,15));
+    TEST_ASSERT_FALSE(within(15,13,15));
+    TEST_ASSERT_FALSE(within(3,8,8));
+    TEST_ASSERT_FALSE(within(8,8,8));
+    // Outside the hours, or switched off, the owner's Light choice stands.
+    for(uint8_t chosen=0;chosen<3;++chosen) {
+        TEST_ASSERT_EQUAL(chosen,light(chosen,Dim,false,false));
+        TEST_ASSERT_EQUAL(chosen,light(chosen,Dark,false,true));
+        TEST_ASSERT_EQUAL(chosen,light(chosen,Off,true,false));
+        TEST_ASSERT_EQUAL(2,light(chosen,Dim,true,false));
+        TEST_ASSERT_EQUAL(3,light(chosen,Dark,true,false));
+        TEST_ASSERT_EQUAL(2,light(chosen,Dark,true,true)); // Touched: dim, not bright.
+    }
+    // The menu page.
+    Settings s;
+    TEST_ASSERT_EQUAL_STRING("NIGHT",titles[nightPage]);
+    TEST_ASSERT_EQUAL(NightMode,hit(160,40,nightPage));
+    TEST_ASSERT_EQUAL(NightFrom,hit(160,80,nightPage));
+    TEST_ASSERT_EQUAL(NightUntil,hit(160,120,nightPage));
+    TEST_ASSERT_EQUAL_STRING("Normal",value(s,NightMode));
+    TEST_ASSERT_EQUAL_STRING("22",value(s,NightFrom));
+    TEST_ASSERT_EQUAL_STRING("07",value(s,NightUntil));
+    advance(s,NightMode);
+    TEST_ASSERT_EQUAL_STRING("Dim",value(s,NightMode));
+    advance(s,NightMode);
+    TEST_ASSERT_EQUAL_STRING("Off",value(s,NightMode));
+    advance(s,NightMode);
+    TEST_ASSERT_EQUAL(0,s.night);
+    TEST_ASSERT_TRUE(stepper(NightFrom));
+    TEST_ASSERT_TRUE(stepper(NightUntil));
+    TEST_ASSERT_FALSE(stepper(NightMode));
+    advance(s,NightFrom,1);
+    advance(s,NightFrom,1);
+    TEST_ASSERT_EQUAL(0,s.nightFrom);
+    advance(s,NightUntil,-1);
+    TEST_ASSERT_EQUAL(6,s.nightUntil);
+    s.twelveHour=1;
+    TEST_ASSERT_EQUAL_STRING("12 AM",value(s,NightFrom));
+    TEST_ASSERT_TRUE(valid(s));
+    Settings other=s;
+    other.nightUntil=5;
+    TEST_ASSERT_FALSE(same(s,other));
+    other.nightUntil=24;
+    TEST_ASSERT_FALSE(valid(other));
+    // Records saved by earlier releases are eight bytes and keep loading.
+    TEST_ASSERT_EQUAL(11,sizeof(Settings));
+    TEST_ASSERT_EQUAL(8,offsetof(Settings,night));
+}
+
 void lookupRetries() {
     zones::Lookup job;
     TEST_ASSERT_FALSE(job.start(0));
@@ -536,7 +598,7 @@ void touchMenu() {
     for(Target action : {Done,Wifi,More,None,AlarmTest,Version,Update}) advance(s,action);
     TEST_ASSERT_TRUE(same(s,Settings{}));
     // The first release stored three bytes. The record may only grow.
-    TEST_ASSERT_EQUAL(8,sizeof(Settings));
+    TEST_ASSERT_EQUAL(11,sizeof(Settings));
     TEST_ASSERT_EQUAL(5,offsetof(Settings,alarmOn));
     TEST_ASSERT_EQUAL(3,offsetof(Settings,theme));
     // Bars and small text must stand out from every background.
@@ -1009,6 +1071,7 @@ int main() {
     RUN_TEST(automaticOffsets);
     RUN_TEST(lookupRetries);
     RUN_TEST(zoneMenu);
+    RUN_TEST(nightMode);
     RUN_TEST(outlinedClock);
     RUN_TEST(headerFormat);
     RUN_TEST(staggeredExits);

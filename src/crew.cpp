@@ -24,6 +24,7 @@
 #error "CREW_TOUCH_MENU needs CREW_AUTO_LIGHT for its Light setting"
 #endif
 #include "Menu.hpp"
+#include "Night.hpp"
 #include "KnownWifi.hpp"
 #include "Update.hpp"
 // Arduino would accept a freshly installed image as soon as it starts.
@@ -612,19 +613,24 @@ void loop() {
         if(!update::run(update::install)) update::fail("Out of memory");
     }
 #endif
+    // A ringing alarm lights the screen. So does anything else that must be read.
+    night::tick(millis(),starting || menu::open || update::active || alarmclock::ringing);
+    backlight::mode=alarmclock::ringing ? 1 : night::light(settings::now.light);
     if(update::active) {
         if(!update::tick(lcd,millis())) restoreClock();
         delay(3);
         return;
     }
-    // A ringing alarm lights the screen, and the next tap or BOOT press only stops it.
-    backlight::mode=alarmclock::ringing ? 1 : settings::now.light;
+    // The next tap or BOOT press only stops a ringing alarm.
     if(alarmclock::ringing) {
         if(touch::poll(millis()).fresh || digitalRead(CREW_SETUP_BUTTON)==LOW) alarmclock::stop();
         if(menu::open) {
             delay(3);
             return;
         }
+    } else if(night::asleep()) {
+        // The screen is off for the night: the first touch only lights it.
+        if(touch::poll(millis()).fresh) night::wake(millis());
     } else switch(menu::tick(lcd,millis(),!starting)) {
     case menu::Open:
         delay(3);
