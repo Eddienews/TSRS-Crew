@@ -722,6 +722,100 @@ void updateWatch() {
     menu::updateWaiting=false;
 }
 
+void timerAndStopwatch() {
+    using namespace menu;
+    using namespace timermodel;
+    Settings s;
+    TEST_ASSERT_EQUAL_STRING("TIMER",titles[timerPage]);
+    TEST_ASSERT_EQUAL_STRING("LOOK",titles[lookPage]);
+    TEST_ASSERT_EQUAL_STRING("ALARM",titles[alarmPage]);
+    TEST_ASSERT_EQUAL(TimerMinutes,hit(160,40,timerPage));
+    TEST_ASSERT_EQUAL(TimerRun,hit(160,80,timerPage));
+    TEST_ASSERT_EQUAL(StopwatchRun,hit(160,120,timerPage));
+    TEST_ASSERT_TRUE(stepper(TimerMinutes));
+    TEST_ASSERT_FALSE(stepper(TimerRun));
+    // Five minutes unless changed, from 1 to 99 and round again.
+    TEST_ASSERT_EQUAL_STRING("5",value(s,TimerMinutes));
+    advance(s,TimerMinutes,-1);
+    TEST_ASSERT_EQUAL(4,s.timerMinutes);
+    s.timerMinutes=1;
+    advance(s,TimerMinutes,-1);
+    TEST_ASSERT_EQUAL(99,s.timerMinutes);
+    advance(s,TimerMinutes,1);
+    TEST_ASSERT_EQUAL(1,s.timerMinutes);
+    TEST_ASSERT_TRUE(valid(s));
+    Settings bad=s;
+    bad.timerMinutes=0;
+    TEST_ASSERT_FALSE(valid(bad));
+    bad.timerMinutes=100;
+    TEST_ASSERT_FALSE(valid(bad));
+    TEST_ASSERT_EQUAL(15,offsetof(Settings,timerMinutes));
+
+    // The countdown shows the full time at the start and rings once.
+    Countdown timer;
+    TEST_ASSERT_EQUAL(0,timer.remaining(1000));
+    TEST_ASSERT_FALSE(timer.finished(1000));
+    timer.start(1000,5);
+    TEST_ASSERT_EQUAL(300,timer.remaining(1000));
+    TEST_ASSERT_EQUAL(300,timer.remaining(1001));
+    TEST_ASSERT_EQUAL(299,timer.remaining(2000));
+    TEST_ASSERT_EQUAL(1,timer.remaining(300999));
+    TEST_ASSERT_FALSE(timer.finished(300999));
+    TEST_ASSERT_TRUE(timer.finished(301000));
+    TEST_ASSERT_FALSE(timer.finished(301001));
+    TEST_ASSERT_FALSE(timer.running);
+    timer.start(5000,1);
+    timer.cancel();
+    TEST_ASSERT_FALSE(timer.finished(999999));
+    // Across the wrap of the millisecond counter.
+    timer.start(0xffffff00u,1);
+    TEST_ASSERT_EQUAL(60,timer.remaining(0xffffff00u));
+    TEST_ASSERT_FALSE(timer.finished(59000u));
+    TEST_ASSERT_TRUE(timer.finished(60000u-0x100u));
+
+    // Start, stop, clear.
+    Stopwatch watch;
+    TEST_ASSERT_EQUAL(0,watch.elapsed(500));
+    watch.tap(1000);
+    TEST_ASSERT_EQUAL(Stopwatch::Running,watch.state);
+    TEST_ASSERT_EQUAL(0,watch.elapsed(1999));
+    TEST_ASSERT_EQUAL(83,watch.elapsed(84000));
+    watch.tap(84500);
+    TEST_ASSERT_EQUAL(Stopwatch::Stopped,watch.state);
+    TEST_ASSERT_EQUAL(83,watch.elapsed(999999));
+    watch.tap(999999);
+    TEST_ASSERT_EQUAL(Stopwatch::Idle,watch.state);
+    TEST_ASSERT_EQUAL(0,watch.elapsed(999999));
+
+    // The header numerals can draw every character of a time.
+    char text[12];
+    format(0,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("00:00",text);
+    format(299,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("04:59",text);
+    format(3599,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("59:59",text);
+    format(3600,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("1:00:00",text);
+    format(4000000,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("99:59:59",text);
+    TEST_ASSERT_TRUE(strlen(text)<sizeof(readout::Line{}.date));
+    for(const char *c=text;*c;++c) TEST_ASSERT_TRUE((*c>='0' && *c<='9') || *c==':');
+
+    // What the menu rows say.
+    countdown=Countdown{};
+    stopwatch=Stopwatch{};
+    TEST_ASSERT_EQUAL_STRING("Start",value(s,TimerRun));
+    TEST_ASSERT_EQUAL_STRING("Start",value(s,StopwatchRun));
+    countdown.start(0,5);
+    clockMs=61000;
+    TEST_ASSERT_EQUAL_STRING("03:59",value(s,TimerRun));
+    stopwatch.tap(1000);
+    TEST_ASSERT_EQUAL_STRING("01:00",value(s,StopwatchRun));
+    countdown=Countdown{};
+    stopwatch=Stopwatch{};
+}
+
 void lookupRetries() {
     zones::Lookup job;
     TEST_ASSERT_FALSE(job.start(0));
@@ -836,14 +930,14 @@ void touchMenu() {
     TEST_ASSERT_EQUAL(Light,hit(160,199,0));
     TEST_ASSERT_EQUAL(More,hit(159,200,0));
     TEST_ASSERT_EQUAL(Done,hit(160,200,0));
-    TEST_ASSERT_EQUAL(More,hit(5,239,1));
+    TEST_ASSERT_EQUAL(More,hit(5,239,lookPage));
     TEST_ASSERT_EQUAL(None,hit(320,100,0));
-    TEST_ASSERT_EQUAL(Theme,hit(160,40,1));
-    TEST_ASSERT_EQUAL(Crew,hit(160,119,1));
-    TEST_ASSERT_EQUAL(None,hit(160,120,1));
-    TEST_ASSERT_EQUAL(None,hit(160,199,1));
-    TEST_ASSERT_EQUAL(AlarmOn,hit(160,40,2));
-    TEST_ASSERT_EQUAL(AlarmTest,hit(160,199,2));
+    TEST_ASSERT_EQUAL(Theme,hit(160,40,lookPage));
+    TEST_ASSERT_EQUAL(Crew,hit(160,119,lookPage));
+    TEST_ASSERT_EQUAL(None,hit(160,120,lookPage));
+    TEST_ASSERT_EQUAL(None,hit(160,199,lookPage));
+    TEST_ASSERT_EQUAL(AlarmOn,hit(160,40,alarmPage));
+    TEST_ASSERT_EQUAL(AlarmTest,hit(160,199,alarmPage));
     TEST_ASSERT_EQUAL(Version,hit(160,40,pages-1));
     TEST_ASSERT_EQUAL(Update,hit(160,119,pages-1));
     TEST_ASSERT_EQUAL(Wifi,hit(160,120,pages-1));
@@ -872,7 +966,7 @@ void touchMenu() {
     for(Target action : {Done,Wifi,More,None,AlarmTest,Version,Update}) advance(s,action);
     TEST_ASSERT_TRUE(same(s,Settings{}));
     // The first release stored three bytes. The record may only grow.
-    TEST_ASSERT_EQUAL(15,sizeof(Settings));
+    TEST_ASSERT_EQUAL(16,sizeof(Settings));
     TEST_ASSERT_EQUAL(5,offsetof(Settings,alarmOn));
     TEST_ASSERT_EQUAL(3,offsetof(Settings,theme));
     // Bars and small text must stand out from every background.
@@ -1260,6 +1354,8 @@ void dailyAlarm() {
 void wifiUpdates() {
     using namespace updatemodel;
     TEST_ASSERT_TRUE(newer("0.7.1","v0.7.0-beta"));
+    TEST_ASSERT_TRUE(newer("0.7.10","v0.7.9-beta")); // Numbers, not text.
+    TEST_ASSERT_FALSE(newer("0.7.9","v0.7.10-beta"));
     TEST_ASSERT_TRUE(newer("v0.10.0","v0.9.9"));
     TEST_ASSERT_TRUE(newer("1.0","0.99.99"));
     TEST_ASSERT_TRUE(newer("0.6.2-beta","v0.6.1-test"));
@@ -1347,6 +1443,7 @@ int main() {
     RUN_TEST(zoneMenu);
     RUN_TEST(nightMode);
     RUN_TEST(languages);
+    RUN_TEST(timerAndStopwatch);
     RUN_TEST(updateWatch);
     RUN_TEST(touchCalibration);
     RUN_TEST(alarmDaysAndSnooze);

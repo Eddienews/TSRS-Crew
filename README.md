@@ -10,6 +10,7 @@ TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes
 | [Wi-Fi setup from a phone](#wi-fi-setup-from-a-phone) | The clock opens its own network and serves a setup page. No app. |
 | [Themes and crews](#themes-and-crews) | Four colour themes and three kinds of worker, in any combination. |
 | [Alarm](#alarm) | One alarm on the speaker connector, every day, on weekdays or at weekends, with snooze. |
+| [Timer and stopwatch](#timer-and-stopwatch) | A countdown of 1 to 99 minutes that rings, and a stopwatch, both shown on the clock face. |
 | [Use without Wi-Fi](#use-without-wi-fi) | Set the time and date on the screen. |
 | [Battery clock module](#battery-clock-module) | An optional DS3231 keeps the time through a power cut. |
 | [Time zone](#time-zone) | With Wi-Fi the clock sets its time and finds its zone. A city can also be chosen on the menu. |
@@ -36,6 +37,7 @@ Tap the clock to open the menu. Tap a row to change it. The left button at the b
 | Page | Rows |
 | --- | --- |
 | SETTINGS | **Language** English, Português or Español. **Hours** 24-hour or 12-hour. **Date** DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. **Light** Auto, Bright or Dim. |
+| TIMER | **Minutes** from 1 to 99. **Timer** starts the countdown, or cancels it. **Stopwatch** starts, stops and clears. |
 | LOOK | **Theme** and **Crew**, with a preview below. |
 | ALARM | **Alarm** on or off. **Hour** and **Minute** with minus and plus buttons. **Sound** plays a short test. |
 | RING | **Days** Every day, Mon-Fri or Sat-Sun. **Snooze** Off, 5 min or 10 min. **Tone** Chime or Beeps. |
@@ -82,6 +84,15 @@ The alarm rings at the chosen time while it is on, on the days chosen on the RIN
 With **Snooze** set, the ringing alarm takes the screen and shows two buttons. **SNOOZE**, the left half of the screen, silences it for five or ten minutes, as often as wanted. **STOP**, the right half, ends it until the next alarm time. A BOOT press also ends it, and switching the alarm off on the menu cancels a snooze. With **Snooze** off there is no such screen and a tap anywhere stops the alarm.
 
 There is no volume setting and no choice of single days. Minutes are set in steps of five. The clock must have its time, from Wi-Fi or [set by hand](#use-without-wi-fi), since it was powered on.
+
+## Timer and stopwatch
+
+The TIMER page is the second in the menu. Set **Minutes**, then tap **Timer**. The row counts down, and with the menu closed the countdown takes the place of the date in the top row. When it reaches zero the clock rings with the alarm's sound and shows a **STOP** button across the screen. A tap anywhere or a BOOT press stops it, and it stops by itself after two minutes. Tapping **Timer** while it counts cancels it.
+
+**Stopwatch** starts on the first tap, stops on the second with the time still showing, and clears on the third. It too takes the place of the date. If both run, the top row shows the timer.
+
+- Both are lost if the clock loses power. Setting the clock does not disturb them.
+- A clock that has no time yet still counts and rings, but shows the countdown only on the TIMER page.
 
 ## Night mode
 

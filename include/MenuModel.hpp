@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "Themes.hpp"
 #include "Lang.hpp"
+#include "TimerModel.hpp"
 #include "TimeModel.hpp"
 
 // Settings menu layout and touch mapping, free of Arduino calls for host tests.
@@ -23,13 +24,15 @@ struct Settings {
     uint8_t alarmSnooze=1; // 0 = no snooze, 1 = five minutes, 2 = ten minutes
     uint8_t alarmTone=0;  // 0 = a soft chime that grows louder, 1 = fast beeps
     uint8_t language=0;   // lang::Language
+    uint8_t timerMinutes=5; // Length of the countdown timer
 };
 inline bool valid(const Settings &s) {
     return s.twelveHour<2 && s.date<3 && s.light<3 &&
            s.theme<themes::paletteCount && s.crew<themes::outfitCount &&
            s.alarmOn<2 && s.alarmHour<24 && s.alarmMinute<60 &&
            s.night<3 && s.nightFrom<24 && s.nightUntil<24 && s.alarmDays<3 && s.alarmSnooze<3 &&
-           s.alarmTone<2 && s.language<lang::count;
+           s.alarmTone<2 && s.language<lang::count &&
+           s.timerMinutes>=timermodel::minMinutes && s.timerMinutes<=timermodel::maxMinutes;
 }
 inline bool same(const Settings &a,const Settings &b) {
     return a.twelveHour==b.twelveHour && a.date==b.date && a.light==b.light &&
@@ -37,7 +40,7 @@ inline bool same(const Settings &a,const Settings &b) {
            a.alarmHour==b.alarmHour && a.alarmMinute==b.alarmMinute &&
            a.night==b.night && a.nightFrom==b.nightFrom && a.nightUntil==b.nightUntil &&
            a.alarmDays==b.alarmDays && a.alarmSnooze==b.alarmSnooze && a.alarmTone==b.alarmTone &&
-           a.language==b.language;
+           a.language==b.language && a.timerMinutes==b.timerMinutes;
 }
 
 // A 40-pixel title, four 40-pixel rows and a 40-pixel bar holding More and
@@ -54,9 +57,12 @@ enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
                        SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource, ClockChip,
                        ZonePick, ZoneOffset, ZoneSource, NightMode, NightFrom, NightUntil,
                        AlarmDays, AlarmSnooze, AlarmTone, Language, TouchSetup,
+                       TimerMinutes, TimerRun, StopwatchRun,
                        Version, Update, More, Done };
-constexpr int titleHeight=40, rowHeight=40, rows=4, pages=9, ringPage=3, nightPage=4, timePage=5, zonePage=7;
-constexpr Target layout[pages][rows]={{Language,Hours,Date,Light},{Theme,Crew,None,None},
+constexpr int titleHeight=40, rowHeight=40, rows=4, pages=10, timerPage=1, lookPage=2, alarmPage=3, ringPage=4,
+              nightPage=5, timePage=6, zonePage=8;
+constexpr Target layout[pages][rows]={{Language,Hours,Date,Light},
+                                      {TimerMinutes,TimerRun,StopwatchRun,None},{Theme,Crew,None,None},
                                       {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
                                       {AlarmDays,AlarmSnooze,AlarmTone,None},
                                       {NightMode,NightFrom,NightUntil,None},
@@ -64,7 +70,7 @@ constexpr Target layout[pages][rows]={{Language,Hours,Date,Light},{Theme,Crew,No
                                       {SetDay,SetMonth,SetYear,None},
                                       {ZonePick,ZoneOffset,ZoneSource,None},
                                       {Version,Update,Wifi,TouchSetup}};
-constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","RING","NIGHT","TIME","DATE","ZONE","SYSTEM"};
+constexpr const char *titles[pages]={"SETTINGS","TIMER","LOOK","ALARM","RING","NIGHT","TIME","DATE","ZONE","SYSTEM"};
 static const char *about=""; // Firmware version text, set at startup.
 static bool updateWaiting=false; // A newer version is known to be there.
 
@@ -115,11 +121,18 @@ inline void offsetText(long seconds) {
              minutes/60%100,minutes%60);
 }
 
+// The countdown timer and the stopwatch. They are not settings: they run
+// whether the menu is open or not. clockMs is the millisecond counter when
+// the page was last drawn.
+static timermodel::Countdown countdown;
+static timermodel::Stopwatch stopwatch;
+static uint32_t clockMs=0;
+
 // These rows have a minus button, the value, then a plus button. A wide row
 // has no label, so the buttons sit at the screen edges.
 inline bool wide(Target target) { return target==ZonePick; }
 inline bool stepper(Target target) {
-    return target==AlarmHour || target==AlarmMinute || wide(target) ||
+    return target==AlarmHour || target==AlarmMinute || wide(target) || target==TimerMinutes ||
            target==NightFrom || target==NightUntil ||
            (timeField(target) && !timeLocked);
 }
@@ -152,6 +165,10 @@ inline void advance(Settings &s,Target target,int by=1) {
     else if(target==NightFrom) s.nightFrom=uint8_t((s.nightFrom+24+by)%24);
     else if(target==NightUntil) s.nightUntil=uint8_t((s.nightUntil+24+by)%24);
     else if(target==ZonePick) zoneChoice=(zoneChoice+(cityCount+1)+by%(cityCount+1))%(cityCount+1);
+    else if(target==TimerMinutes) {
+        const int span=timermodel::maxMinutes-timermodel::minMinutes+1;
+        s.timerMinutes=uint8_t(timermodel::minMinutes+((s.timerMinutes-timermodel::minMinutes+by)%span+span)%span);
+    }
     else if(target==Language) s.language=(s.language+1)%lang::count;
     else if(target==Hours) s.twelveHour=(s.twelveHour+1)%2;
     else if(target==Date) s.date=(s.date+1)%3;
@@ -170,6 +187,7 @@ inline const char *label(Target target) {
            target==AlarmDays ? "Days" : target==AlarmSnooze ? "Snooze" : target==AlarmTone ? "Tone" :
            target==NightMode ? "Screen" : target==NightFrom ? "From" : target==NightUntil ? "Until" :
            target==ZonePick ? "" : target==ZoneOffset ? "Offset" : target==ZoneSource ? "Source" : target==Language ? "Language" : target==TouchSetup ? "Touch" :
+           target==TimerMinutes ? "Minutes" : target==TimerRun ? "Timer" : target==StopwatchRun ? "Stopwatch" :
            target==Version ? "Version" : "Update";
 }
 
@@ -192,6 +210,21 @@ inline const char *value(const Settings &s,Target target) {
     static const char *const days[]={"Every day","Mon-Fri","Sat-Sun"};
     static const char *const snoozes[]={"Off","5 min","10 min"};
     if(target==TouchSetup) return "Calibrate";
+    static char span[12];
+    if(target==TimerMinutes) {
+        snprintf(number,sizeof(number),"%d",s.timerMinutes);
+        return number;
+    }
+    if(target==TimerRun) {
+        if(!countdown.running) return "Start";
+        timermodel::format(countdown.remaining(clockMs),span,sizeof(span));
+        return span;
+    }
+    if(target==StopwatchRun) {
+        if(stopwatch.state==timermodel::Stopwatch::Idle) return "Start";
+        timermodel::format(stopwatch.elapsed(clockMs),span,sizeof(span));
+        return span;
+    }
     if(target==Language) return lang::names[s.language%lang::count];
     if(target==AlarmDays) return days[s.alarmDays%3];
     if(target==AlarmSnooze) return snoozes[s.alarmSnooze%3];

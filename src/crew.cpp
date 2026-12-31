@@ -411,6 +411,11 @@ void tick() {
         readout::Line line;
 #ifdef CREW_TOUCH_MENU
         line.set(here,settings::now.date,settings::now.twelveHour);
+        // A running timer or stopwatch takes the place of the date.
+        if(menu::countdown.running)
+            timermodel::format(menu::countdown.remaining(millis()),line.date,sizeof(line.date));
+        else if(menu::stopwatch.state!=timermodel::Stopwatch::Idle)
+            timermodel::format(menu::stopwatch.elapsed(millis()),line.date,sizeof(line.date));
 #else
         line.set(here);
 #endif
@@ -492,12 +497,27 @@ void previewLook(TFT_eSPI &screen) {
 }
 
 #ifdef CREW_TOUCH_MENU
-// Shown while the alarm rings with snooze on: the left half snoozes, the right half stops.
+// Shown while the alarm rings with snooze on: the left half snoozes, the
+// right half stops. The countdown timer has the whole screen as its STOP.
 void ringing() {
     lcd.fillScreen(menu::paper);
     lcd.setTextDatum(MC_DATUM);
     lcd.setTextColor(TFT_WHITE,menu::paper);
     lcd.setTextSize(3);
+    if(alarmclock::timerRing) {
+        text::say(lcd,"TIMER",160,36);
+        lcd.setTextSize(5);
+        lcd.setTextColor(menu::accent,menu::paper);
+        char span[12];
+        timermodel::format(settings::now.timerMinutes*60u,span,sizeof(span));
+        lcd.drawString(span,160,92);
+        lcd.fillRoundRect(10,140,300,90,8,menu::accent);
+        lcd.setTextSize(3);
+        lcd.setTextColor(menu::button,menu::accent);
+        text::say(lcd,"STOP",160,185);
+        lcd.setTextDatum(TL_DATUM);
+        return;
+    }
     text::say(lcd,"ALARM",160,36);
     lcd.setTextSize(5);
     lcd.setTextColor(menu::accent,menu::paper);
@@ -648,6 +668,7 @@ void loop() {
 #ifdef CREW_TOUCH_MENU
     menu::keepClock(millis());
     rtc::tick(millis());
+    if(menu::countdown.finished(millis())) alarmclock::timeUp(millis());
     alarmclock::tick(millis());
     update::confirm(network::state==network::Connected && live::synced.load());
     update::watch(millis(),network::state==network::Connected && live::synced.load() &&
@@ -689,13 +710,16 @@ void loop() {
         restoreClock();
     }
     if(alarmclock::ringing) {
-        if(settings::now.alarmSnooze && !starting && !ringScreen) {
+        if((settings::now.alarmSnooze || alarmclock::timerRing) && !starting && !ringScreen) {
             if(menu::open) menu::close(lcd);
             ringing();
             ringScreen=true;
         }
         const touch::Tap tap=touch::poll(millis());
-        if(digitalRead(CREW_SETUP_BUTTON)==LOW) alarmclock::dismiss();
+        if(alarmclock::timerRing) {
+            // Stopping the timer leaves a snoozed alarm to ring later.
+            if(tap.fresh || digitalRead(CREW_SETUP_BUTTON)==LOW) alarmclock::stop();
+        } else if(digitalRead(CREW_SETUP_BUTTON)==LOW) alarmclock::dismiss();
         else if(tap.fresh) {
             if(ringScreen && alarmmodel::answer(tap.at.x,settings::now.alarmSnooze)==alarmmodel::Snooze)
                 alarmclock::snooze(millis());

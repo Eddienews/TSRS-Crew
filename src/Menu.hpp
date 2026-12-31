@@ -162,6 +162,7 @@ inline void drawRows(TFT_eSPI &lcd) {
 }
 
 inline void draw(TFT_eSPI &lcd) {
+    clockMs=millis();
     readClock();
     readZone();
     shownKey=clockKey();
@@ -181,7 +182,7 @@ inline void draw(TFT_eSPI &lcd) {
         if(!wide(target)) text::say(lcd,label(target),16,y+rowHeight/2);
         drawValue(lcd,target);
     }
-    if(page==1 && preview) {
+    if(page==lookPage && preview) {
         lcd.drawFastHLine(0,titleHeight+rowHeight*2-1,320,rule);
         preview(lcd);
     }
@@ -248,6 +249,16 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
             return Open;
         }
         repeating=None;
+        if(page==timerPage && (countdown.running || stopwatch.state==timermodel::Stopwatch::Running)) {
+            // The running times count on the page, a second at a time.
+            static uint32_t shownSecond=0;
+            if(now/1000u!=shownSecond) {
+                shownSecond=now/1000u;
+                clockMs=now;
+                drawValue(lcd,TimerRun);
+                drawValue(lcd,StopwatchRun);
+            }
+        }
         if(page==timePage || page==timePage+1) {
             readClock();
             if(clockKey()!=shownKey) {
@@ -288,7 +299,16 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
             repeatBy=by;
             repeatAt=now+500;
         }
-        if(target==AlarmTest) alarmclock::chirp();
+        clockMs=now;
+        if(target==TimerRun) {
+            if(countdown.running) countdown.cancel();
+            else countdown.start(now,settings::now.timerMinutes);
+            Serial.printf("Timer %s\n",countdown.running ? "started" : "cancelled");
+            drawValue(lcd,TimerRun);
+        } else if(target==StopwatchRun) {
+            stopwatch.tap(now);
+            drawValue(lcd,StopwatchRun);
+        } else if(target==AlarmTest) alarmclock::chirp();
         else if(timeField(target)) {
             if(by && !timeLocked) {
                 setClock(target,by);
@@ -296,7 +316,7 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
                 drawRows(lcd);
             }
         } else if(target!=None && target!=Wifi && target!=Version && target!=TimeSource && target!=ClockChip &&
-                  target!=ZoneOffset && target!=ZoneSource && by) {
+                  target!=ZoneOffset && target!=ZoneSource && target!=TouchSetup && by) {
             advance(settings::now,target,by);
             if(target==ZonePick) {
                 applyZone();

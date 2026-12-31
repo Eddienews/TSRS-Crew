@@ -13,6 +13,7 @@ static bool ringing=false, chirping=false;
 static bool hold=false; // The clock is being set, so passing the alarm time means nothing.
 static uint32_t began=0;
 static int pitch=0, loudness=0;
+static bool timerRing=false; // It is the countdown timer ringing, not the alarm.
 static bool snoozing=false; // Stopped for now, due to ring again at snoozeAt.
 static uint32_t snoozeAt=0;
 
@@ -32,8 +33,8 @@ inline void sound(int hertz,int level=100) {
 }
 
 inline void stop() {
-    if(ringing) Serial.println("Alarm stopped");
-    ringing=chirping=false;
+    if(ringing) Serial.println(timerRing ? "Timer stopped" : "Alarm stopped");
+    ringing=chirping=timerRing=false;
     sound(0);
 }
 
@@ -52,6 +53,16 @@ inline void snooze(uint32_t now) {
     Serial.printf("Alarm snoozed for %u minutes\n",wait/60000u);
 }
 
+// The countdown timer is up. It rings as the alarm does, without snooze.
+// An alarm already ringing carries on as it was.
+inline void timeUp(uint32_t now) {
+    Serial.println("Timer ringing");
+    if(ringing) return;
+    ringing=timerRing=true;
+    chirping=false;
+    began=now;
+}
+
 inline void chirp() {
     if(ringing) return;
     chirping=true;
@@ -67,15 +78,15 @@ inline void tick(uint32_t now) {
         autozone::localTime(utc,local);
         if(alarmmodel::due(ring,settings::now,local)) {
             ringing=true;
-            chirping=snoozing=false;
+            chirping=snoozing=timerRing=false;
             began=now;
             Serial.printf("Alarm ringing %02d:%02d\n",local.tm_hour,local.tm_min);
         }
     }
     if(snoozing && !settings::now.alarmOn) snoozing=false; // Switched off on the menu.
-    if(snoozing && !hold && int32_t(now-snoozeAt)>=0) {
+    if(snoozing && !hold && !ringing && int32_t(now-snoozeAt)>=0) {
         ringing=true;
-        chirping=snoozing=false;
+        chirping=snoozing=timerRing=false;
         began=now;
         Serial.println("Alarm ringing after snooze");
     }

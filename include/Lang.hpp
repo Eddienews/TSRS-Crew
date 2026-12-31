@@ -18,7 +18,7 @@ struct Entry { const char *en, *pt, *es; };
 constexpr Entry table[]={
     // Menu page titles and the buttons under them. No accents: the
     // capitals fill the whole height of the font.
-    {"SETTINGS","AJUSTES","AJUSTES"},{"LOOK","VISUAL","ASPECTO"},{"ALARM","ALARME","ALARMA"},
+    {"SETTINGS","AJUSTES","AJUSTES"},{"TIMER","TIMER","TIMER"},{"LOOK","VISUAL","ASPECTO"},{"ALARM","ALARME","ALARMA"},
     {"RING","TOQUE","AVISO"},{"NIGHT","NOITE","NOCHE"},{"TIME","HORA","HORA"},
     {"DATE","DATA","FECHA"},{"ZONE","FUSO","ZONA"},{"SYSTEM","SISTEMA","SISTEMA"},
     {"DONE","PRONTO","LISTO"},
@@ -78,6 +78,9 @@ constexpr Entry table[]={
     {"Checking Wi-Fi zone","Buscando o fuso","Buscando la zona"},
     {"Time zone fallback","Fuso padrão","Zona estándar"},
     {"SNOOZE","SONECA","REPETIR"},{"STOP","PARAR","PARAR"},
+    // Timer and stopwatch.
+    {"Minutes","Minutos","Minutos"},{"Timer","Regressiva","Regresiva"},
+    {"Stopwatch","Cronômetro","Cronómetro"},{"Start","Iniciar","Iniciar"},
     // Touch calibration.
     {"Touch","Tela tátil","Táctil"},{"Calibrate","Calibrar","Calibrar"},
     {"Press the cross","Toque na cruz","Toca la cruz"},{"Release","Solte","Suelta"},
