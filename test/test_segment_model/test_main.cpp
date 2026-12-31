@@ -504,8 +504,31 @@ void alarmDaysAndSnooze() {
     t.tm_yday=9; t.tm_wday=0;
     TEST_ASSERT_TRUE(due(ring,set,t));
     // Records saved by earlier releases keep loading.
-    TEST_ASSERT_EQUAL(13,sizeof(Settings));
     TEST_ASSERT_EQUAL(11,offsetof(Settings,alarmDays));
+    TEST_ASSERT_EQUAL(13,offsetof(Settings,alarmTone));
+    // The chime is the default: two notes, the second lower, then quiet.
+    Settings fresh;
+    TEST_ASSERT_EQUAL(AlarmTone,hit(160,120,ringPage));
+    TEST_ASSERT_EQUAL_STRING("Chime",value(fresh,AlarmTone));
+    advance(fresh,AlarmTone);
+    TEST_ASSERT_EQUAL_STRING("Beeps",value(fresh,AlarmTone));
+    advance(fresh,AlarmTone);
+    TEST_ASSERT_EQUAL(0,fresh.alarmTone);
+    int notes=0;
+    for(uint32_t ms=0;ms<2000;++ms) notes+=chimeAt(ms)>0 && (ms==0 || chimeAt(ms-1)==0);
+    TEST_ASSERT_EQUAL(2,notes);
+    TEST_ASSERT_TRUE(chimeAt(100)>chimeAt(400) && chimeAt(400)>0);
+    TEST_ASSERT_TRUE(chimeAt(100)<toneAt(10)); // Lower than the beeps.
+    TEST_ASSERT_EQUAL(0,chimeAt(1000));
+    TEST_ASSERT_EQUAL(0,chimeAt(chirpMs));
+    TEST_ASSERT_EQUAL(chimeAt(100),chimeAt(60100));
+    // It starts quietly, holds its level through a chime, and ends at full.
+    TEST_ASSERT_EQUAL(10,chimeLevel(0));
+    TEST_ASSERT_EQUAL(10,chimeLevel(1999));
+    TEST_ASSERT_TRUE(chimeLevel(2000)>10);
+    TEST_ASSERT_TRUE(chimeLevel(20000)<chimeLevel(40000));
+    TEST_ASSERT_EQUAL(100,chimeLevel(46000));
+    TEST_ASSERT_EQUAL(100,chimeLevel(ringMs));
 }
 
 void lookupRetries() {
@@ -657,7 +680,7 @@ void touchMenu() {
     for(Target action : {Done,Wifi,More,None,AlarmTest,Version,Update}) advance(s,action);
     TEST_ASSERT_TRUE(same(s,Settings{}));
     // The first release stored three bytes. The record may only grow.
-    TEST_ASSERT_EQUAL(13,sizeof(Settings));
+    TEST_ASSERT_EQUAL(14,sizeof(Settings));
     TEST_ASSERT_EQUAL(5,offsetof(Settings,alarmOn));
     TEST_ASSERT_EQUAL(3,offsetof(Settings,theme));
     // Bars and small text must stand out from every background.

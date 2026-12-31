@@ -12,7 +12,7 @@ static alarmmodel::Ring ring;
 static bool ringing=false, chirping=false;
 static bool hold=false; // The clock is being set, so passing the alarm time means nothing.
 static uint32_t began=0;
-static int pitch=0;
+static int pitch=0, loudness=0;
 static bool snoozing=false; // Stopped for now, due to ring again at snoozeAt.
 static uint32_t snoozeAt=0;
 
@@ -22,10 +22,13 @@ inline void begin() {
     ledcAttachPin(speakerPin,channel);
 }
 
-inline void sound(int hertz) {
-    if(hertz==pitch) return;
+// level is a percentage. A narrower pulse is quieter.
+inline void sound(int hertz,int level=100) {
+    if(hertz==pitch && (!hertz || level==loudness)) return;
     pitch=hertz;
-    ledcWriteTone(channel,hertz);
+    loudness=level;
+    ledcWriteTone(channel,hertz); // Leaves the pulse at half, the loudest.
+    if(hertz && level<100) ledcWrite(channel,511*level/100);
 }
 
 inline void stop() {
@@ -78,6 +81,10 @@ inline void tick(uint32_t now) {
     }
     if(ringing && now-began>=alarmmodel::ringMs) stop();
     else if(chirping && now-began>=alarmmodel::chirpMs) stop();
-    else if(ringing || chirping) sound(alarmmodel::toneAt(now-began));
+    else if(ringing || chirping) {
+        const uint32_t elapsed=now-began;
+        if(settings::now.alarmTone) sound(alarmmodel::toneAt(elapsed));
+        else sound(alarmmodel::chimeAt(elapsed),chirping ? alarmmodel::testLevel : alarmmodel::chimeLevel(elapsed));
+    }
 }
 }

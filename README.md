@@ -37,7 +37,7 @@ Tap the clock to open the menu. Tap a row to change it. The left button at the b
 | SETTINGS | **Hours** 24-hour or 12-hour. **Date** DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. **Light** Auto, Bright or Dim. **Wi-Fi** starts setup after a second tap. |
 | LOOK | **Theme** and **Crew**, with a preview below. |
 | ALARM | **Alarm** on or off. **Hour** and **Minute** with minus and plus buttons. **Sound** plays a short test. |
-| RING | **Days** Every day, Mon-Fri or Sat-Sun. **Snooze** Off, 5 min or 10 min. |
+| RING | **Days** Every day, Mon-Fri or Sat-Sun. **Snooze** Off, 5 min or 10 min. **Tone** Chime or Beeps. |
 | NIGHT | **Screen** Normal, Dim or Off between the **From** and **Until** hours. |
 | TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand, Battery or Not set. |
 | DATE | **Day**, **Month** and **Year**. |
@@ -67,11 +67,13 @@ The board has an amplifier on GPIO26 and a two-pin **SPEAK** connector, but no s
 
 Hold a minus or plus button to keep it moving.
 
-The alarm rings at the chosen time while it is on, on the days chosen on the RING page: every day, Monday to Friday, or Saturday and Sunday. A bell appears in the header. Ringing is four beeps a second with the backlight at full, and it stops by itself after two minutes.
+The alarm rings at the chosen time while it is on, on the days chosen on the RING page: every day, Monday to Friday, or Saturday and Sunday. A bell appears in the header. The backlight goes to full while it rings, and it stops by itself after two minutes.
+
+**Tone** on the RING page chooses the sound. **Chime** is two falling notes every two seconds that start quietly and reach full loudness after 45 seconds. **Beeps** is four high beeps a second at full loudness from the start. **Sound** on the ALARM page plays a sample of the chosen one.
 
 With **Snooze** set, the ringing alarm takes the screen and shows two buttons. **SNOOZE**, the left half of the screen, silences it for five or ten minutes, as often as wanted. **STOP**, the right half, ends it until the next alarm time. A BOOT press also ends it, and switching the alarm off on the menu cancels a snooze. With **Snooze** off there is no such screen and a tap anywhere stops the alarm.
 
-There is no volume control and no choice of single days. Minutes are set in steps of five. The clock must have its time, from Wi-Fi or [set by hand](#use-without-wi-fi), since it was powered on.
+There is no volume setting and no choice of single days. Minutes are set in steps of five. The clock must have its time, from Wi-Fi or [set by hand](#use-without-wi-fi), since it was powered on.
 
 ## Night mode
 

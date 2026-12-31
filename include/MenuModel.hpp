@@ -20,19 +20,21 @@ struct Settings {
     uint8_t nightUntil=7; // Hour it ends
     uint8_t alarmDays=0;  // 0 = every day, 1 = Monday to Friday, 2 = Saturday and Sunday
     uint8_t alarmSnooze=1; // 0 = no snooze, 1 = five minutes, 2 = ten minutes
+    uint8_t alarmTone=0;  // 0 = a soft chime that grows louder, 1 = fast beeps
 };
 inline bool valid(const Settings &s) {
     return s.twelveHour<2 && s.date<3 && s.light<3 &&
            s.theme<themes::paletteCount && s.crew<themes::outfitCount &&
            s.alarmOn<2 && s.alarmHour<24 && s.alarmMinute<60 &&
-           s.night<3 && s.nightFrom<24 && s.nightUntil<24 && s.alarmDays<3 && s.alarmSnooze<3;
+           s.night<3 && s.nightFrom<24 && s.nightUntil<24 && s.alarmDays<3 && s.alarmSnooze<3 &&
+           s.alarmTone<2;
 }
 inline bool same(const Settings &a,const Settings &b) {
     return a.twelveHour==b.twelveHour && a.date==b.date && a.light==b.light &&
            a.theme==b.theme && a.crew==b.crew && a.alarmOn==b.alarmOn &&
            a.alarmHour==b.alarmHour && a.alarmMinute==b.alarmMinute &&
            a.night==b.night && a.nightFrom==b.nightFrom && a.nightUntil==b.nightUntil &&
-           a.alarmDays==b.alarmDays && a.alarmSnooze==b.alarmSnooze;
+           a.alarmDays==b.alarmDays && a.alarmSnooze==b.alarmSnooze && a.alarmTone==b.alarmTone;
 }
 
 // A 40-pixel title, four 40-pixel rows and a 40-pixel bar holding More and
@@ -47,12 +49,12 @@ enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
                        AlarmOn, AlarmHour, AlarmMinute, AlarmTest,
                        SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource, ClockChip,
                        ZonePick, ZoneOffset, ZoneSource, NightMode, NightFrom, NightUntil,
-                       AlarmDays, AlarmSnooze,
+                       AlarmDays, AlarmSnooze, AlarmTone,
                        Version, Update, More, Done };
 constexpr int titleHeight=40, rowHeight=40, rows=4, pages=9, ringPage=3, nightPage=4, timePage=5, zonePage=7;
 constexpr Target layout[pages][rows]={{Hours,Date,Light,Wifi},{Theme,Crew,None,None},
                                       {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
-                                      {AlarmDays,AlarmSnooze,None,None},
+                                      {AlarmDays,AlarmSnooze,AlarmTone,None},
                                       {NightMode,NightFrom,NightUntil,None},
                                       {SetHour,SetMinute,TimeSource,None},
                                       {SetDay,SetMonth,SetYear,None},
@@ -140,6 +142,7 @@ inline void advance(Settings &s,Target target,int by=1) {
     else if(target==AlarmMinute) s.alarmMinute=uint8_t((s.alarmMinute-s.alarmMinute%5+60+5*by)%60);
     else if(target==AlarmDays) s.alarmDays=(s.alarmDays+1)%3;
     else if(target==AlarmSnooze) s.alarmSnooze=(s.alarmSnooze+1)%3;
+    else if(target==AlarmTone) s.alarmTone=(s.alarmTone+1)%2;
     else if(target==NightMode) s.night=(s.night+1)%3;
     else if(target==NightFrom) s.nightFrom=uint8_t((s.nightFrom+24+by)%24);
     else if(target==NightUntil) s.nightUntil=uint8_t((s.nightUntil+24+by)%24);
@@ -158,7 +161,7 @@ inline const char *label(Target target) {
            target==AlarmMinute ? "Minute" : target==AlarmTest ? "Sound" :
            target==SetHour ? "Hour" : target==SetMinute ? "Minute" : target==SetDay ? "Day" :
            target==SetMonth ? "Month" : target==SetYear ? "Year" : target==TimeSource ? "Set by" : target==ClockChip ? "Clock chip" :
-           target==AlarmDays ? "Days" : target==AlarmSnooze ? "Snooze" :
+           target==AlarmDays ? "Days" : target==AlarmSnooze ? "Snooze" : target==AlarmTone ? "Tone" :
            target==NightMode ? "Screen" : target==NightFrom ? "From" : target==NightUntil ? "Until" :
            target==ZonePick ? "" : target==ZoneOffset ? "Offset" : target==ZoneSource ? "From" :
            target==Version ? "Version" : "Update";
@@ -184,6 +187,7 @@ inline const char *value(const Settings &s,Target target) {
     static const char *const snoozes[]={"Off","5 min","10 min"};
     if(target==AlarmDays) return days[s.alarmDays%3];
     if(target==AlarmSnooze) return snoozes[s.alarmSnooze%3];
+    if(target==AlarmTone) return s.alarmTone ? "Beeps" : "Chime";
     if(target==NightMode) return nights[s.night%3];
     if(target==AlarmHour || target==SetHour || target==NightFrom || target==NightUntil) {
         const int hour=target==SetHour ? wall.hour : target==NightFrom ? s.nightFrom :

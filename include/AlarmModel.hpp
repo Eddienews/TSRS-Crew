@@ -5,7 +5,7 @@
 // Daily alarm rules, free of Arduino calls for host tests.
 namespace alarmmodel {
 constexpr uint32_t ringMs=120000; // Gives up after two minutes.
-constexpr uint32_t chirpMs=600;   // Length of the menu's sound test.
+constexpr uint32_t chirpMs=900;   // Length of the menu's sound test.
 
 struct Ring { long lastKey=-1; };
 
@@ -29,6 +29,19 @@ inline bool due(Ring &ring,const menu::Settings &s,const tm &local) {
     ring.lastKey=key;
     return true;
 }
+
+// The chime: two falling notes every two seconds, E then C.
+inline int chimeAt(uint32_t elapsedMs) {
+    uint32_t beat=elapsedMs%2000;
+    return beat<240 ? 659 : beat>=280 && beat<700 ? 523 : 0;
+}
+
+// Loudness as a percentage. The chime starts quietly and grows over 45
+// seconds, changing only between chimes. The beeps are always full.
+constexpr int chimeLevel(uint32_t elapsedMs) {
+    return 10+int((elapsedMs-elapsedMs%2000>45000u ? 45000u : elapsedMs-elapsedMs%2000)*90u/45000u);
+}
+constexpr int testLevel=50; // The menu's sound test.
 
 // Four short beeps each second. Returns the pitch in hertz, or 0 for silence.
 inline int toneAt(uint32_t elapsedMs) {
