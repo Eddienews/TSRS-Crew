@@ -26,6 +26,7 @@
 #include "Menu.hpp"
 #include "Night.hpp"
 #include "TouchSetup.hpp"
+#include "Weather.hpp"
 #include "KnownWifi.hpp"
 #include "Update.hpp"
 // Arduino would accept a freshly installed image as soon as it starts.
@@ -133,9 +134,23 @@ void updateMark(Canvas &out) {
     for(int row=0;row<10;++row) for(int col=0;col<9;++col)
         if(rows[row] & (0x100>>col)) out.fillRect(2+2*col,12+2*row,2,2,look->good);
 }
+
+// The sky and the temperature, between the seconds and the bell.
+template<class Canvas>
+void weatherMark(Canvas &out) {
+    if(!settings::now.weather || !weather::showing()) return;
+    const uint16_t *rows=weathermodel::icons[weathermodel::icon(weather::reading.sky,weather::reading.night)];
+    for(int row=0;row<10;++row) for(int col=0;col<9;++col)
+        if(rows[row] & (0x100>>col)) out.fillRect(68+2*col,12+2*row,2,2,look->edge);
+    char degrees[6];
+    weathermodel::whole(weather::reading.tenths,settings::now.weather==2,degrees,sizeof(degrees));
+    field(out,90,degrees);
+    out.drawRect(90+14*int(strlen(degrees))-1,11,5,5,look->text); // The degree sign.
+}
 #else
 template<class Canvas> void bell(Canvas &) {}
 template<class Canvas> void updateMark(Canvas &) {}
+template<class Canvas> void weatherMark(Canvas &) {}
 #endif
 
 // The large digits already give hours and minutes, so the product build
@@ -167,6 +182,7 @@ void header(const readout::Line &line) {
         field(strip,162,line.date);
         bell(strip);
         updateMark(strip);
+        weatherMark(strip);
         wifiIcon(strip,iconColor());
         strip.pushSprite(0,0);
     } else {
@@ -175,6 +191,7 @@ void header(const readout::Line &line) {
         field(lcd,162,line.date);
         bell(lcd);
         updateMark(lcd);
+        weatherMark(lcd);
         wifiIcon(lcd,iconColor());
     }
 }
@@ -628,7 +645,7 @@ void setup() {
     touch::begin();
     touchsetup::load();
     alarmclock::begin();
-    menu::about=update::running=version;
+    menu::about=update::running=weather::version=version;
     Serial.printf("Running from %s, updates %s\n",esp_ota_get_running_partition()->label,
                   !update::source ? "off" : updatekey::size ? "signed" : "unsigned");
 #endif
@@ -674,6 +691,25 @@ void loop() {
     update::watch(millis(),network::state==network::Connected && live::synced.load() &&
                            !starting && !update::active);
     menu::updateWaiting=update::waiting.load();
+    {
+        // The weather follows the chosen city, or else where the network placed the clock.
+        const weathermodel::Place network{autozone::spot.lat,autozone::spot.lon,autozone::spot.known};
+        const weathermodel::Place where=menu::placeOf(menu::zoneChoice,network);
+        weather::tick(millis(),network::state==network::Connected && live::synced.load() && !starting,
+                      settings::now.weather!=0,where,int(time(nullptr)/60%60));
+        static uint32_t told=0;
+        if(millis()-told>=1000) {
+            told=millis();
+            if(!settings::now.weather || !weather::contact) snprintf(menu::weatherNow,sizeof(menu::weatherNow),"--");
+            else if(!where.known) snprintf(menu::weatherNow,sizeof(menu::weatherNow),"No place");
+            else if(!weather::showing()) snprintf(menu::weatherNow,sizeof(menu::weatherNow),"Waiting");
+            else {
+                char degrees[6];
+                weathermodel::whole(weather::reading.tenths,settings::now.weather==2,degrees,sizeof(degrees));
+                snprintf(menu::weatherNow,sizeof(menu::weatherNow),"%s %c",degrees,settings::now.weather==2 ? 'F' : 'C');
+            }
+        }
+    }
 #ifdef CREW_UPDATE_TEST_AUTO
     // Bench only: open the update screen once time is set and accept any offer.
     static bool tried=false;

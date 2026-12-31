@@ -14,6 +14,9 @@ static bool changed=false;
 // Picked on the menu. It wins over the network's answer, and the network is
 // not asked while it is set.
 static const zones::Zone *chosen=nullptr;
+// Where the network places the clock, to about a kilometre, for the weather.
+struct Spot { int16_t lat, lon; bool known; };
+static Spot spot{0,0,false};
 static bool rechosen=false;
 
 inline const zones::Zone *current() { return chosen ? chosen : active; }
@@ -53,10 +56,12 @@ inline esp_err_t collect(esp_http_client_event_t *event) {
     return ESP_OK;
 }
 
+static Spot found{0,0,false}; // The request task's answer, taken with its zone.
+
 inline const zones::Zone *request() {
     Response r;
     esp_http_client_config_t cfg={};
-    cfg.url="https://ipwho.is/?fields=success,timezone.id";
+    cfg.url="https://ipwho.is/?fields=success,timezone.id,latitude,longitude";
     cfg.timeout_ms=5000;
     cfg.disable_auto_redirect=true;
     cfg.crt_bundle_attach=esp_crt_bundle_attach;
@@ -75,6 +80,12 @@ inline const zones::Zone *request() {
     const zones::Zone *zone=nullptr;
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root,"success")) && cJSON_IsString(id))
         zone=zones::find(id->valuestring);
+    auto lat=cJSON_GetObjectItemCaseSensitive(root,"latitude");
+    auto lon=cJSON_GetObjectItemCaseSensitive(root,"longitude");
+    found=Spot{0,0,false};
+    if (zone && cJSON_IsNumber(lat) && cJSON_IsNumber(lon) && lat->valuedouble>=-90 && lat->valuedouble<=90 &&
+        lon->valuedouble>=-180 && lon->valuedouble<=180)
+        found=Spot{int16_t(lround(lat->valuedouble*100)),int16_t(lround(lon->valuedouble*100)),true};
     cJSON_Delete(root);
     return zone;
 }
@@ -99,6 +110,7 @@ inline void tick(bool online, bool connected, bool synced) {
             const auto *next=valid ? result : nullptr;
             changed|=next!=active;
             active=next;
+            spot=valid ? found : Spot{0,0,false};
             if (active) Serial.printf("Zone detected via Wi-Fi %s\n",active->name);
             else Serial.printf("Zone lookup failed, using %s\n",scene::fallbackLog);
         }

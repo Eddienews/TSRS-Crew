@@ -816,6 +816,167 @@ void timerAndStopwatch() {
     stopwatch=Stopwatch{};
 }
 
+void weatherOnTheFace() {
+    using namespace weathermodel;
+    // The start of a real reply, as the service lays it out.
+    const char *reply="{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[-74.01,40.71,7]},"
+        "\"properties\":{\"meta\":{\"updated_at\":\"2026-12-30T13:14:31Z\",\"units\":{\"air_temperature\":\"celsius\","
+        "\"wind_speed\":\"m/s\"}},\"timeseries\":[{\"time\":\"2026-12-30T14:00:00Z\",\"data\":{\"instant\":{\"details\":"
+        "{\"air_pressure_at_sea_level\":1019.4,\"air_temperature\":-3.6,\"cloud_area_fraction\":12.5,"
+        "\"relative_humidity\":48.1,\"wind_from_direction\":300.2,\"wind_speed\":5.1}},\"next_12_hours\":{\"summary\":"
+        "{\"symbol_code\":\"cloudy\"},\"details\":{}},\"next_1_hours\":{\"summary\":{\"symbol_code\":\"partlycloudy_night\"},"
+        "\"details\":{\"precipitation_amount\":0.0}},\"next_6_hours\":{\"summary\":{\"symbol_code\":\"snow\"},"
+        "\"details\":{\"precipitation_amount\":1.2}}}},{\"time\":\"2026-12-30T15:00:00Z\",\"data\":{\"instant\":{\"deta";
+    weathermodel::Reading r;
+    TEST_ASSERT_TRUE(parse(reply,r));
+    TEST_ASSERT_EQUAL(-36,r.tenths); // Not the unit name in the header, and not a later step.
+    TEST_ASSERT_EQUAL(Partly,r.sky); // The next hour, not the next twelve.
+    TEST_ASSERT_TRUE(r.night);
+    // Far ahead there is no hourly symbol.
+    TEST_ASSERT_TRUE(parse("{\"timeseries\":[{\"data\":{\"instant\":{\"details\":{\"air_temperature\":21.25}},"
+                           "\"next_6_hours\":{\"summary\":{\"symbol_code\":\"heavyrainshowersandthunder_day\"}}}}",r));
+    TEST_ASSERT_EQUAL(213,r.tenths);
+    TEST_ASSERT_EQUAL(Thunder,r.sky);
+    TEST_ASSERT_FALSE(r.night);
+    // Cut short, empty, or not a forecast.
+    TEST_ASSERT_FALSE(parse("",r));
+    TEST_ASSERT_FALSE(parse("{\"error\":\"Forbidden\"}",r));
+    TEST_ASSERT_FALSE(parse("{\"timeseries\":[{\"data\":{\"instant\":{\"details\":{\"air_temperature\":",r));
+    TEST_ASSERT_FALSE(parse("{\"timeseries\":[{\"data\":{\"instant\":{\"details\":{\"air_temperature\":5.0}},"
+                            "\"next_1_hours\":{\"summary\":{\"symbol_code\":\"clearsk",r));
+    TEST_ASSERT_FALSE(parse("{\"timeseries\":[{\"data\":{\"instant\":{\"details\":{\"air_temperature\":999}}}}",r));
+
+    TEST_ASSERT_EQUAL(Clear,sky("clearsky_day"));
+    TEST_ASSERT_EQUAL(Partly,sky("fair_night"));
+    TEST_ASSERT_EQUAL(Partly,sky("partlycloudy_polartwilight"));
+    TEST_ASSERT_EQUAL(Cloudy,sky("cloudy"));
+    TEST_ASSERT_EQUAL(Fog,sky("fog"));
+    TEST_ASSERT_EQUAL(Rain,sky("lightrainshowers_day"));
+    TEST_ASSERT_EQUAL(Rain,sky("heavysleet"));
+    TEST_ASSERT_EQUAL(Snow,sky("lightsnowshowers_night"));
+    TEST_ASSERT_EQUAL(Thunder,sky("snowandthunder"));
+    TEST_ASSERT_EQUAL(7,icon(Clear,true));
+    TEST_ASSERT_EQUAL(7,icon(Partly,true));
+    TEST_ASSERT_EQUAL(int(Rain),icon(Rain,true));
+    TEST_ASSERT_EQUAL(int(Clear),icon(Clear,false));
+    TEST_ASSERT_EQUAL(8,sizeof(icons)/sizeof(icons[0]));
+
+    // Whole degrees, three characters at most.
+    char text[6];
+    whole(-36,false,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("-4",text);
+    whole(-36,true,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("26",text);
+    whole(0,true,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("32",text);
+    whole(234,false,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("23",text);
+    whole(235,false,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("24",text);
+    whole(400,true,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("104",text);
+    whole(-400,true,text,sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("-40",text);
+    for(int tenths=-600;tenths<=600;tenths+=7) for(bool f : {false,true}) {
+        whole(tenths,f,text,sizeof(text));
+        TEST_ASSERT_TRUE(strlen(text)<=3);
+    }
+
+    // The address carries two decimals and no more.
+    char address[112];
+    TEST_ASSERT_TRUE(url({4071,-7401,true},address,sizeof(address)));
+    TEST_ASSERT_EQUAL_STRING("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=40.71&lon=-74.01",address);
+    TEST_ASSERT_TRUE(url({-5,7,true},address,sizeof(address)));
+    TEST_ASSERT_NOT_NULL(strstr(address,"lat=-0.05&lon=0.07"));
+    TEST_ASSERT_FALSE(url({0,0,false},address,sizeof(address)));
+    TEST_ASSERT_TRUE(same({1,2,true},{1,2,true}));
+    TEST_ASSERT_FALSE(same({1,2,true},{1,3,true}));
+    TEST_ASSERT_TRUE(same({1,2,false},{9,9,false}));
+    TEST_ASSERT_FALSE(same({1,2,true},{1,2,false}));
+
+    // The chosen city gives the place. Automatic uses where the network put the clock.
+    const Place network{-2355,-4663,true};
+    TEST_ASSERT_TRUE(same(network,menu::placeOf(0,network)));
+    int newYork=0, utc=0;
+    for(int i=0;i<menu::cityCount;++i) {
+        const menu::City &city=menu::cities[i];
+        if(!strcmp(city.label,"New York")) newYork=i+1;
+        if(!strcmp(city.label,"UTC")) utc=i+1;
+        if(city.lat==menu::noPlace) continue;
+        TEST_ASSERT_TRUE_MESSAGE(city.lat>=-9000 && city.lat<=9000 && city.lon>=-18000 && city.lon<=18000,city.label);
+        // East of Greenwich is ahead of it: the longitude agrees with the zone.
+        const int hours=zones::offset(*zones::find(city.zone),1800000000)/3600;
+        TEST_ASSERT_TRUE_MESSAGE(abs(city.lon/1500-hours)<=3,city.label);
+    }
+    TEST_ASSERT_TRUE(same({4071,-7401,true},menu::placeOf(newYork,network)));
+    TEST_ASSERT_FALSE(menu::placeOf(utc,network).known); // UTC is nowhere.
+
+    // The gzip header, whole and a byte at a time, with every optional part.
+    const uint8_t plain[]={0x1f,0x8b,8,0,0,0,0,0,0,3,0xaa,0xbb};
+    GzipHeader header;
+    const uint8_t *data=plain;
+    size_t size=sizeof(plain);
+    TEST_ASSERT_TRUE(header.skip(data,size));
+    TEST_ASSERT_EQUAL(2,size);
+    TEST_ASSERT_EQUAL_HEX8(0xaa,*data);
+    const uint8_t full[]={0x1f,0x8b,8,4|8|16|2,0,0,0,0,0,3, 3,0,9,9,9, 'a','b',0, 'c',0, 1,2, 0xcc};
+    header=GzipHeader{};
+    size_t left=0;
+    for(size_t i=0;i<sizeof(full);++i) {
+        data=full+i;
+        size=1;
+        const bool done=header.skip(data,size);
+        TEST_ASSERT_EQUAL(i>=sizeof(full)-2,done);
+        left=size;
+    }
+    TEST_ASSERT_EQUAL(1,left); // The last byte is data, not header.
+    const uint8_t wrong[]={0x1f,0x8c,8,0,0,0,0,0,0,3};
+    header=GzipHeader{};
+    data=wrong;
+    size=sizeof(wrong);
+    TEST_ASSERT_FALSE(header.skip(data,size));
+    TEST_ASSERT_TRUE(header.bad);
+
+    // Hours between requests, sooner after a failure, a day after a refusal.
+    Schedule plan;
+    TEST_ASSERT_FALSE(plan.due(1000,false,0));
+    TEST_ASSERT_FALSE(plan.due(1000,true,0));
+    TEST_ASSERT_FALSE(plan.due(1000+firstMs-1,true,0));
+    TEST_ASSERT_TRUE(plan.due(1000+firstMs,true,0));
+    plan.done(50000,Fetched,0);
+    TEST_ASSERT_FALSE(plan.due(50000+everyMs-1,true,0));
+    TEST_ASSERT_TRUE(plan.due(50000+everyMs,true,0));
+    plan.done(50000,Fetched,spreadMs-1);
+    TEST_ASSERT_FALSE(plan.due(50000+everyMs+spreadMs-2,true,0));
+    TEST_ASSERT_TRUE(everyMs>=3u*3600000u);
+    plan.done(50000,Failed,12345);
+    TEST_ASSERT_TRUE(plan.due(50000+retryMs,true,0));
+    plan.done(50000,Refused,12345);
+    TEST_ASSERT_FALSE(plan.due(50000+refusedMs-1,true,0));
+    plan.soon(70000);
+    TEST_ASSERT_FALSE(plan.due(70000+soonMs-1,true,0));
+    TEST_ASSERT_TRUE(plan.due(70000+soonMs,true,0));
+    TEST_ASSERT_TRUE(onTheHour(0));
+    TEST_ASSERT_FALSE(onTheHour(1));
+    TEST_ASSERT_TRUE(fresh(staleMs-1,0));
+    TEST_ASSERT_FALSE(fresh(staleMs,0));
+
+    // The menu page, with the credit the licence asks for.
+    menu::Settings s;
+    TEST_ASSERT_EQUAL_STRING("WEATHER",menu::titles[menu::weatherPage]);
+    TEST_ASSERT_EQUAL(menu::WeatherShow,menu::hit(160,40,menu::weatherPage));
+    TEST_ASSERT_EQUAL(menu::WeatherCredit,menu::hit(160,120,menu::weatherPage));
+    TEST_ASSERT_EQUAL_STRING("Celsius",menu::value(s,menu::WeatherShow));
+    menu::advance(s,menu::WeatherShow);
+    TEST_ASSERT_EQUAL_STRING("Fahrenheit",menu::value(s,menu::WeatherShow));
+    menu::advance(s,menu::WeatherShow);
+    TEST_ASSERT_EQUAL_STRING("Off",menu::value(s,menu::WeatherShow));
+    TEST_ASSERT_TRUE(menu::valid(s));
+    TEST_ASSERT_EQUAL_STRING("Data from MET Norway",menu::value(s,menu::WeatherCredit));
+    TEST_ASSERT_TRUE(menu::banner(menu::WeatherCredit));
+    TEST_ASSERT_EQUAL(16,offsetof(menu::Settings,weather));
+}
+
 void lookupRetries() {
     zones::Lookup job;
     TEST_ASSERT_FALSE(job.start(0));
@@ -966,7 +1127,7 @@ void touchMenu() {
     for(Target action : {Done,Wifi,More,None,AlarmTest,Version,Update}) advance(s,action);
     TEST_ASSERT_TRUE(same(s,Settings{}));
     // The first release stored three bytes. The record may only grow.
-    TEST_ASSERT_EQUAL(16,sizeof(Settings));
+    TEST_ASSERT_EQUAL(17,sizeof(Settings));
     TEST_ASSERT_EQUAL(5,offsetof(Settings,alarmOn));
     TEST_ASSERT_EQUAL(3,offsetof(Settings,theme));
     // Bars and small text must stand out from every background.
@@ -1443,6 +1604,7 @@ int main() {
     RUN_TEST(zoneMenu);
     RUN_TEST(nightMode);
     RUN_TEST(languages);
+    RUN_TEST(weatherOnTheFace);
     RUN_TEST(timerAndStopwatch);
     RUN_TEST(updateWatch);
     RUN_TEST(touchCalibration);

@@ -4,6 +4,7 @@
 #include "Themes.hpp"
 #include "Lang.hpp"
 #include "TimerModel.hpp"
+#include "WeatherModel.hpp"
 #include "TimeModel.hpp"
 
 // Settings menu layout and touch mapping, free of Arduino calls for host tests.
@@ -25,6 +26,7 @@ struct Settings {
     uint8_t alarmTone=0;  // 0 = a soft chime that grows louder, 1 = fast beeps
     uint8_t language=0;   // lang::Language
     uint8_t timerMinutes=5; // Length of the countdown timer
+    uint8_t weather=1;    // 0 = off, 1 = Celsius, 2 = Fahrenheit
 };
 inline bool valid(const Settings &s) {
     return s.twelveHour<2 && s.date<3 && s.light<3 &&
@@ -32,7 +34,8 @@ inline bool valid(const Settings &s) {
            s.alarmOn<2 && s.alarmHour<24 && s.alarmMinute<60 &&
            s.night<3 && s.nightFrom<24 && s.nightUntil<24 && s.alarmDays<3 && s.alarmSnooze<3 &&
            s.alarmTone<2 && s.language<lang::count &&
-           s.timerMinutes>=timermodel::minMinutes && s.timerMinutes<=timermodel::maxMinutes;
+           s.timerMinutes>=timermodel::minMinutes && s.timerMinutes<=timermodel::maxMinutes &&
+           s.weather<3;
 }
 inline bool same(const Settings &a,const Settings &b) {
     return a.twelveHour==b.twelveHour && a.date==b.date && a.light==b.light &&
@@ -40,7 +43,7 @@ inline bool same(const Settings &a,const Settings &b) {
            a.alarmHour==b.alarmHour && a.alarmMinute==b.alarmMinute &&
            a.night==b.night && a.nightFrom==b.nightFrom && a.nightUntil==b.nightUntil &&
            a.alarmDays==b.alarmDays && a.alarmSnooze==b.alarmSnooze && a.alarmTone==b.alarmTone &&
-           a.language==b.language && a.timerMinutes==b.timerMinutes;
+           a.language==b.language && a.timerMinutes==b.timerMinutes && a.weather==b.weather;
 }
 
 // A 40-pixel title, four 40-pixel rows and a 40-pixel bar holding More and
@@ -57,10 +60,10 @@ enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
                        SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource, ClockChip,
                        ZonePick, ZoneOffset, ZoneSource, NightMode, NightFrom, NightUntil,
                        AlarmDays, AlarmSnooze, AlarmTone, Language, TouchSetup,
-                       TimerMinutes, TimerRun, StopwatchRun,
+                       TimerMinutes, TimerRun, StopwatchRun, WeatherShow, WeatherNow, WeatherCredit,
                        Version, Update, More, Done };
-constexpr int titleHeight=40, rowHeight=40, rows=4, pages=10, timerPage=1, lookPage=2, alarmPage=3, ringPage=4,
-              nightPage=5, timePage=6, zonePage=8;
+constexpr int titleHeight=40, rowHeight=40, rows=4, pages=11, timerPage=1, lookPage=2, alarmPage=3, ringPage=4,
+              nightPage=5, timePage=6, zonePage=8, weatherPage=9;
 constexpr Target layout[pages][rows]={{Language,Hours,Date,Light},
                                       {TimerMinutes,TimerRun,StopwatchRun,None},{Theme,Crew,None,None},
                                       {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
@@ -69,8 +72,9 @@ constexpr Target layout[pages][rows]={{Language,Hours,Date,Light},
                                       {SetHour,SetMinute,TimeSource,ClockChip},
                                       {SetDay,SetMonth,SetYear,None},
                                       {ZonePick,ZoneOffset,ZoneSource,None},
+                                      {WeatherShow,WeatherNow,WeatherCredit,None},
                                       {Version,Update,Wifi,TouchSetup}};
-constexpr const char *titles[pages]={"SETTINGS","TIMER","LOOK","ALARM","RING","NIGHT","TIME","DATE","ZONE","SYSTEM"};
+constexpr const char *titles[pages]={"SETTINGS","TIMER","LOOK","ALARM","RING","NIGHT","TIME","DATE","ZONE","WEATHER","SYSTEM"};
 static const char *about=""; // Firmware version text, set at startup.
 static bool updateWaiting=false; // A newer version is known to be there.
 
@@ -85,29 +89,31 @@ inline bool timeField(Target target) { return target>=SetHour && target<=SetYear
 inline timemodel::Field fieldOf(Target target) { return timemodel::Field(target-SetHour); }
 
 // Time zones the owner can pick, west to east. Automatic comes first and
-// asks the network. The second name is the one in zones::table.
-struct City { const char *label, *zone; };
+// asks the network. The second name is the one in zones::table. Then the
+// city's latitude and longitude in hundredths of a degree, for the weather.
+constexpr int16_t noPlace=32767;
+struct City { const char *label, *zone; int16_t lat, lon; };
 constexpr City cities[]={
-    {"Honolulu","Pacific/Honolulu"},{"Anchorage","America/Anchorage"},
-    {"Los Angeles","America/Los_Angeles"},{"Phoenix","America/Phoenix"},
-    {"Denver","America/Denver"},{"Mexico City","America/Mexico_City"},
-    {"Chicago","America/Chicago"},{"Bogota","America/Bogota"},{"Lima","America/Lima"},
-    {"New York","America/New_York"},{"Toronto","America/Toronto"},
-    {"Caracas","America/Caracas"},{"Manaus","America/Manaus"},{"Halifax","America/Halifax"},
-    {"Santiago","America/Santiago"},{"Sao Paulo","America/Sao_Paulo"},
-    {"Buenos Aires","America/Argentina/Buenos_Aires"},{"Azores","Atlantic/Azores"},
-    {"UTC","Etc/UTC"},{"London","Europe/London"},{"Lisbon","Europe/Lisbon"},
-    {"Lagos","Africa/Lagos"},{"Madrid","Europe/Madrid"},{"Paris","Europe/Paris"},
-    {"Berlin","Europe/Berlin"},{"Rome","Europe/Rome"},{"Johannesburg","Africa/Johannesburg"},
-    {"Cairo","Africa/Cairo"},{"Athens","Europe/Athens"},{"Kyiv","Europe/Kyiv"},
-    {"Jerusalem","Asia/Jerusalem"},{"Istanbul","Europe/Istanbul"},{"Moscow","Europe/Moscow"},
-    {"Riyadh","Asia/Riyadh"},{"Nairobi","Africa/Nairobi"},{"Tehran","Asia/Tehran"},
-    {"Dubai","Asia/Dubai"},{"Karachi","Asia/Karachi"},{"Kolkata","Asia/Kolkata"},
-    {"Dhaka","Asia/Dhaka"},{"Bangkok","Asia/Bangkok"},{"Jakarta","Asia/Jakarta"},
-    {"Shanghai","Asia/Shanghai"},{"Hong Kong","Asia/Hong_Kong"},{"Singapore","Asia/Singapore"},
-    {"Perth","Australia/Perth"},{"Tokyo","Asia/Tokyo"},{"Seoul","Asia/Seoul"},
-    {"Brisbane","Australia/Brisbane"},{"Adelaide","Australia/Adelaide"},
-    {"Sydney","Australia/Sydney"},{"Auckland","Pacific/Auckland"}};
+    {"Honolulu","Pacific/Honolulu",2131,-15786},{"Anchorage","America/Anchorage",6122,-14990},
+    {"Los Angeles","America/Los_Angeles",3405,-11824},{"Phoenix","America/Phoenix",3345,-11207},
+    {"Denver","America/Denver",3974,-10499},{"Mexico City","America/Mexico_City",1943,-9913},
+    {"Chicago","America/Chicago",4188,-8763},{"Bogota","America/Bogota",471,-7407},{"Lima","America/Lima",-1205,-7704},
+    {"New York","America/New_York",4071,-7401},{"Toronto","America/Toronto",4365,-7938},
+    {"Caracas","America/Caracas",1048,-6690},{"Manaus","America/Manaus",-312,-6002},{"Halifax","America/Halifax",4465,-6357},
+    {"Santiago","America/Santiago",-3345,-7067},{"Sao Paulo","America/Sao_Paulo",-2355,-4663},
+    {"Buenos Aires","America/Argentina/Buenos_Aires",-3460,-5838},{"Azores","Atlantic/Azores",3774,-2567},
+    {"UTC","Etc/UTC",noPlace,noPlace},{"London","Europe/London",5151,-13},{"Lisbon","Europe/Lisbon",3872,-914},
+    {"Lagos","Africa/Lagos",652,338},{"Madrid","Europe/Madrid",4042,-370},{"Paris","Europe/Paris",4886,235},
+    {"Berlin","Europe/Berlin",5252,1340},{"Rome","Europe/Rome",4190,1250},{"Johannesburg","Africa/Johannesburg",-2620,2805},
+    {"Cairo","Africa/Cairo",3004,3124},{"Athens","Europe/Athens",3798,2373},{"Kyiv","Europe/Kyiv",5045,3052},
+    {"Jerusalem","Asia/Jerusalem",3177,3521},{"Istanbul","Europe/Istanbul",4101,2898},{"Moscow","Europe/Moscow",5576,3762},
+    {"Riyadh","Asia/Riyadh",2471,4668},{"Nairobi","Africa/Nairobi",-129,3682},{"Tehran","Asia/Tehran",3569,5139},
+    {"Dubai","Asia/Dubai",2520,5527},{"Karachi","Asia/Karachi",2486,6701},{"Kolkata","Asia/Kolkata",2257,8836},
+    {"Dhaka","Asia/Dhaka",2381,9041},{"Bangkok","Asia/Bangkok",1376,10050},{"Jakarta","Asia/Jakarta",-621,10685},
+    {"Shanghai","Asia/Shanghai",3123,12147},{"Hong Kong","Asia/Hong_Kong",2232,11417},{"Singapore","Asia/Singapore",135,10382},
+    {"Perth","Australia/Perth",-3195,11586},{"Tokyo","Asia/Tokyo",3568,13969},{"Seoul","Asia/Seoul",3757,12698},
+    {"Brisbane","Australia/Brisbane",-2747,15303},{"Adelaide","Australia/Adelaide",-3493,13860},
+    {"Sydney","Australia/Sydney",-3387,15121},{"Auckland","Pacific/Auckland",-3685,17476}};
 constexpr int cityCount=int(sizeof(cities)/sizeof(cities[0]));
 static int zoneChoice=0;        // 0 = Automatic, otherwise cities[zoneChoice-1].
 enum ZoneFrom : uint8_t { ZoneNone, ZoneDefault, ZoneChecking, ZoneWifi, ZoneChosen };
@@ -127,6 +133,22 @@ inline void offsetText(long seconds) {
 static timermodel::Countdown countdown;
 static timermodel::Stopwatch stopwatch;
 static uint32_t clockMs=0;
+
+// The weather the clock face is showing, as text for the WEATHER page.
+static char weatherNow[16]="--";
+// The service's licence asks for this credit where the owner can find it.
+constexpr const char *weatherCredit="Data from MET Norway";
+
+// Where the clock is, for the weather: the chosen city, or else where the
+// network placed it.
+inline weathermodel::Place placeOf(int choice,weathermodel::Place network) {
+    if(choice<=0 || choice>cityCount) return network;
+    const City &city=cities[choice-1];
+    return {city.lat,city.lon,city.lat!=noPlace};
+}
+
+// A line of text across the whole row, with no label.
+inline bool banner(Target target) { return target==WeatherCredit; }
 
 // These rows have a minus button, the value, then a plus button. A wide row
 // has no label, so the buttons sit at the screen edges.
@@ -169,6 +191,7 @@ inline void advance(Settings &s,Target target,int by=1) {
         const int span=timermodel::maxMinutes-timermodel::minMinutes+1;
         s.timerMinutes=uint8_t(timermodel::minMinutes+((s.timerMinutes-timermodel::minMinutes+by)%span+span)%span);
     }
+    else if(target==WeatherShow) s.weather=(s.weather+1)%3;
     else if(target==Language) s.language=(s.language+1)%lang::count;
     else if(target==Hours) s.twelveHour=(s.twelveHour+1)%2;
     else if(target==Date) s.date=(s.date+1)%3;
@@ -187,6 +210,7 @@ inline const char *label(Target target) {
            target==AlarmDays ? "Days" : target==AlarmSnooze ? "Snooze" : target==AlarmTone ? "Tone" :
            target==NightMode ? "Screen" : target==NightFrom ? "From" : target==NightUntil ? "Until" :
            target==ZonePick ? "" : target==ZoneOffset ? "Offset" : target==ZoneSource ? "Source" : target==Language ? "Language" : target==TouchSetup ? "Touch" :
+           target==WeatherShow ? "Show" : target==WeatherNow ? "Now" : target==WeatherCredit ? "" :
            target==TimerMinutes ? "Minutes" : target==TimerRun ? "Timer" : target==StopwatchRun ? "Stopwatch" :
            target==Version ? "Version" : "Update";
 }
@@ -210,6 +234,10 @@ inline const char *value(const Settings &s,Target target) {
     static const char *const days[]={"Every day","Mon-Fri","Sat-Sun"};
     static const char *const snoozes[]={"Off","5 min","10 min"};
     if(target==TouchSetup) return "Calibrate";
+    static const char *const weathers[]={"Off","Celsius","Fahrenheit"};
+    if(target==WeatherShow) return weathers[s.weather%3];
+    if(target==WeatherNow) return weatherNow;
+    if(target==WeatherCredit) return weatherCredit;
     static char span[12];
     if(target==TimerMinutes) {
         snprintf(number,sizeof(number),"%d",s.timerMinutes);

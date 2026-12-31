@@ -14,11 +14,12 @@ TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes
 | [Use without Wi-Fi](#use-without-wi-fi) | Set the time and date on the screen. |
 | [Battery clock module](#battery-clock-module) | An optional DS3231 keeps the time through a power cut. |
 | [Time zone](#time-zone) | With Wi-Fi the clock sets its time and finds its zone. A city can also be chosen on the menu. |
+| [Weather](#weather) | The temperature and the sky for the next hour, in the top row. |
 | [Night backlight](#night-backlight) | Dims to 8% in a dark room using the on-board light sensor. |
 | [One image for both displays](#display-detection) | Reads the display controller at startup. |
 | [Updates over Wi-Fi](#updates-over-wi-fi) | Shows a mark when a newer version exists and installs it, signed, from an HTTPS address, with rollback. |
 
-The top row shows the seconds, the date, a bell while the alarm is set and a Wi-Fi symbol, and a down arrow at the left edge while a newer version is waiting. The symbol pulses amber while joining, is green when connected and grey when offline.
+The top row shows the seconds, the weather, a bell while the alarm is set, the date and a Wi-Fi symbol, and a down arrow at the left edge while a newer version is waiting. The symbol pulses amber while joining, is green when connected and grey when offline.
 
 Everything here was developed and checked on one board. See [what has not been verified](#not-yet-verified) before relying on it.
 
@@ -45,6 +46,7 @@ Tap the clock to open the menu. Tap a row to change it. The left button at the b
 | TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand, Battery or Not set. **Clock chip** shows None, Not set or Running. |
 | DATE | **Day**, **Month** and **Year**. |
 | ZONE | **Automatic** or one of 52 cities, chosen with **-** and **+**. **Offset** and **Source** show what the clock is using. |
+| WEATHER | **Show** Celsius, Fahrenheit or Off. **Now** shows the current reading. Below them is the credit for the data. |
 | SYSTEM | **Version**. **Update** checks for a newer version. **Wi-Fi** starts setup after a second tap. **Touch** starts touch calibration. |
 
 In 12-hour mode the tens place is empty before ten o'clock and there is no AM or PM on the clock face. The date format chosen here replaces the build default.
@@ -138,7 +140,7 @@ This was written from the DS3231 data sheet and has run only on a board with no 
 
 ## Time zone
 
-With Wi-Fi the clock takes its time from [Google Public NTP](https://developers.google.com/time) when it connects and then about every three hours. It then asks [ipwho.is](https://ipwhois.io/documentation) over HTTPS which time zone its public address is in, and applies that zone's daylight saving rules from a table built into the firmware. The service sees the public IP address and nothing else about the clock.
+With Wi-Fi the clock takes its time from [Google Public NTP](https://developers.google.com/time) when it connects and then about every three hours. It then asks [ipwho.is](https://ipwhois.io/documentation) over HTTPS which time zone its public address is in, and roughly where, and applies that zone's daylight saving rules from a table built into the firmware. The service sees the public IP address and nothing else about the clock.
 
 The ZONE page of the menu replaces the lookup with a chosen city. The choice is stored on the clock, its daylight saving rules come from the same built-in table, and the clock no longer asks ipwho.is. **Automatic** returns to the lookup.
 
@@ -147,6 +149,17 @@ The ZONE page of the menu replaces the lookup with a chosen city. The choice is 
 - Until the lookup answers, and if it fails, the clock uses America/New_York. It tries again after ten minutes.
 - The time service and the zone lookup are free services with no guarantee of availability. The clock keeps running on its own if either is unreachable.
 - To fix the zone, the time server or the default date format at build time, create `clock.local.json` beside `platformio.ini`. [clock.example.json](clock.example.json) shows the three settings. `timezone` is a POSIX TZ rule such as `BRT3` or `EST5EDT,M3.2.0,M11.1.0`.
+
+## Weather
+
+Between the seconds and the bell, the top row shows a symbol for the sky over the next hour and the air temperature in whole degrees. The forecast is data from [MET Norway](https://api.met.no/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and the WEATHER page carries that credit. **Show** on the same page chooses Celsius or Fahrenheit, or switches the weather off, after which the clock no longer asks for it.
+
+The place is the city chosen on the ZONE page. In **Automatic** it is where ipwho.is places the clock's public address. The city named UTC has no place, so no weather. A VPN gives the weather of wherever it comes out.
+
+- The clock asks once after it comes online and then about every three hours, at a time that differs from clock to clock and never in the first minute of an hour. After a failure it asks again in half an hour, and after a refusal it waits a day. A reading older than nine hours is no longer shown.
+- Each request carries the place to two decimals, about a kilometre, and names the firmware and a contact, as the service's [terms](https://api.met.no/doc/TermsOfService) require. MET Norway sees the clock's public address with it.
+- The contact is `CREW_WEATHER_CONTACT` in `platformio.ini`. **A build made from this code by anyone else must put its own site or address there**, or leave the flag out, which builds a clock with no weather. The terms ask to be read and accepted by a person before the service is used.
+- The service is free, has no guarantee of availability and offers none.
 
 # Building the firmware
 
@@ -265,7 +278,7 @@ Bench builds exercise this path against the installer files SegmentCrew publishe
 - A real DS3231 module. See [Battery clock module](#battery-clock-module).
 - The hand-set clock's drift over days, and a real board that has never had a network. The bench build only ignores the one it has.
 - A half-lit room. Readings between the two light limits keep the current level.
-- Third-party terms in writing. Google states its time service may be used in commercial products. ipwho.is advertises commercial use of its free endpoint, 1,000 requests a day per address, but its terms speak of personal or internal business use. Ask them before selling in volume.
+- Third-party terms in writing. MET Norway states its data may be used for any purpose with credit, and asks direct use from many clients to stay moderate. Google states its time service may be used in commercial products. ipwho.is advertises commercial use of its free endpoint, 1,000 requests a day per address, but its terms speak of personal or internal business use. Ask them before selling in volume.
 
 # Credits and license
 

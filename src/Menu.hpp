@@ -138,6 +138,14 @@ inline void keepClock(uint32_t now) {
 
 inline void drawValue(TFT_eSPI &lcd,Target target) {
     int y=titleHeight+rowHeight*rowOf(target);
+    if(banner(target)) {
+        lcd.fillRect(0,y+4,320,rowHeight-8,paper);
+        lcd.setTextSize(2);
+        lcd.setTextColor(TFT_WHITE,paper);
+        lcd.setTextDatum(MC_DATUM);
+        text::say(lcd,value(settings::now,target),160,y+rowHeight/2);
+        return;
+    }
     const bool full=wide(target);
     lcd.fillRect(full ? 0 : 150,y+4,full ? 320 : 170,rowHeight-8,paper);
     lcd.setTextSize(2);
@@ -179,7 +187,7 @@ inline void draw(TFT_eSPI &lcd) {
         lcd.setTextSize(2);
         lcd.setTextDatum(ML_DATUM);
         lcd.setTextColor(TFT_WHITE,paper);
-        if(!wide(target)) text::say(lcd,label(target),16,y+rowHeight/2);
+        if(!wide(target) && !banner(target)) text::say(lcd,label(target),16,y+rowHeight/2);
         drawValue(lcd,target);
     }
     if(page==lookPage && preview) {
@@ -316,7 +324,8 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
                 drawRows(lcd);
             }
         } else if(target!=None && target!=Wifi && target!=Version && target!=TimeSource && target!=ClockChip &&
-                  target!=ZoneOffset && target!=ZoneSource && target!=TouchSetup && by) {
+                  target!=ZoneOffset && target!=ZoneSource && target!=TouchSetup &&
+                  target!=WeatherNow && target!=WeatherCredit && by) {
             advance(settings::now,target,by);
             if(target==ZonePick) {
                 applyZone();

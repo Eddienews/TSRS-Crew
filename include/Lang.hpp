@@ -20,7 +20,7 @@ constexpr Entry table[]={
     // capitals fill the whole height of the font.
     {"SETTINGS","AJUSTES","AJUSTES"},{"TIMER","TIMER","TIMER"},{"LOOK","VISUAL","ASPECTO"},{"ALARM","ALARME","ALARMA"},
     {"RING","TOQUE","AVISO"},{"NIGHT","NOITE","NOCHE"},{"TIME","HORA","HORA"},
-    {"DATE","DATA","FECHA"},{"ZONE","FUSO","ZONA"},{"SYSTEM","SISTEMA","SISTEMA"},
+    {"DATE","DATA","FECHA"},{"ZONE","FUSO","ZONA"},{"WEATHER","CLIMA","CLIMA"},{"SYSTEM","SISTEMA","SISTEMA"},
     {"DONE","PRONTO","LISTO"},
     // Row labels.
     {"Language","Idioma","Idioma"},{"Hours","Formato","Formato"},{"Date","Data","Fecha"},
@@ -81,6 +81,10 @@ constexpr Entry table[]={
     // Timer and stopwatch.
     {"Minutes","Minutos","Minutos"},{"Timer","Regressiva","Regresiva"},
     {"Stopwatch","Cronômetro","Cronómetro"},{"Start","Iniciar","Iniciar"},
+    // Weather.
+    {"Show","Mostrar","Mostrar"},{"Show|Off","Desligado","No"},{"Now","Agora","Ahora"},
+    {"Data from MET Norway","Dados do MET Norway","Datos de MET Norway"},
+    {"No place","Sem local","Sin lugar"},{"Waiting","Aguardando","Esperando"},
     // Touch calibration.
     {"Touch","Tela tátil","Táctil"},{"Calibrate","Calibrar","Calibrar"},
     {"Press the cross","Toque na cruz","Toca la cruz"},{"Release","Solte","Suelta"},
