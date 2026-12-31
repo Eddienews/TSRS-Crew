@@ -3,7 +3,7 @@ import json
 import subprocess
 import tempfile
 from pathlib import Path
-from wifi_config import generate, generate_clock, literal
+from wifi_config import generate, generate_clock, generate_product, literal
 
 root = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory() as tmp:
@@ -84,3 +84,33 @@ int main() {
         else:
             raise AssertionError("Invalid clock configuration was accepted: " + data)
 print("Clock timezone and NTP configuration checks passed.")
+
+with tempfile.TemporaryDirectory() as tmp:
+    product = Path(tmp) / "product.json"
+    header = Path(tmp) / "ProductConfig.hpp"
+    # No file, and a file with nothing in it, give a build with neither.
+    assert generate_product(product, header) == {}
+    assert header.read_text().count("nullptr") == 2
+    product.write_text("{}")
+    generate_product(product, header)
+    assert header.read_text().count("nullptr") == 2
+    good = dict(update_url="https://updates.example.com/clock/manifest.json", weather_contact="example.com")
+    product.write_text(json.dumps(good))
+    assert generate_product(product, header) == good
+    text = header.read_text()
+    assert "nullptr" not in text and literal(good["update_url"]) in text and literal(good["weather_contact"]) in text
+    product.write_text(json.dumps(dict(weather_contact="support@example.com")))
+    generate_product(product, header)
+    assert header.read_text().count("nullptr") == 1
+    for data in ['{', '[]', '{"url":"x"}', '{"update_url":5}', '{"update_url":"http://example.com/m.json"}',
+                 '{"update_url":"https://example.com"}', '{"update_url":"https://exa mple.com/m.json"}',
+                 '{"update_url":"https://example.com/' + "x"*200 + '"}', '{"weather_contact":""}',
+                 '{"weather_contact":"two words"}', '{"weather_contact":"a\\"b.com"}', '{"weather_contact":null}']:
+        product.write_text(data)
+        try:
+            generate_product(product, header)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid product configuration was accepted: " + data)
+print("Update address and weather contact configuration checks passed.")

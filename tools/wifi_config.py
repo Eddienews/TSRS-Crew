@@ -117,6 +117,45 @@ def generate_clock(source, target):
     write_if_changed(target, ("\n".join(rows) + "\n").encode())
 
 
+# Where a build's clocks look for updates, and how they name themselves to
+# the weather service. Both belong to whoever makes the build, so they live
+# in a local file and not in the repository.
+_contact = re.compile(r"[A-Za-z0-9@._:/+-]{4,60}")
+_https = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/[A-Za-z0-9._~/%+-]*")
+
+
+def load_product(path):
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON at line {exc.lineno}, column {exc.colno}") from None
+    except UnicodeError:
+        raise ValueError("Expected a UTF-8 file") from None
+    if not isinstance(data, dict) or not set(data) <= {"update_url", "weather_contact"}:
+        raise ValueError('Expected a JSON object with optional "update_url" and "weather_contact"')
+    for field, value in data.items():
+        if not isinstance(value, str):
+            raise ValueError(f"Expected a {field} string")
+    if "update_url" in data and (len(data["update_url"]) > 200 or not _https.fullmatch(data["update_url"])):
+        raise ValueError("Expected update_url to be an https:// address of a manifest (200 bytes maximum)")
+    if "weather_contact" in data and not _contact.fullmatch(data["weather_contact"]):
+        raise ValueError("Expected weather_contact to be a site or an e-mail address, 4 to 60 characters")
+    return data
+
+
+def generate_product(source, target):
+    data = load_product(source)
+    rows = ["#pragma once", "namespace productcfg {"]
+    for field, name in (("update_url", "updateUrl"), ("weather_contact", "weatherContact")):
+        value = literal(data[field]) if field in data else "nullptr"
+        rows.append(f"constexpr const char *{name} = {value};")
+    rows.append("}")
+    write_if_changed(target, ("\n".join(rows) + "\n").encode())
+    return data
+
+
 # SubjectPublicKeyInfo for an uncompressed P-256 point: fixed header, 65-byte key.
 _p256 = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
 
@@ -168,6 +207,13 @@ if "Import" in globals():
     except ValueError as exc:
         print(f"update key: {exc}")
         env.Exit(1)
+    try:
+        product = generate_product(root / "product.local.json", out / "ProductConfig.hpp")
+    except ValueError as exc:
+        print(f"product.local.json: {exc}")
+        env.Exit(1)
+    print("Updates from: " + product.get("update_url", "nowhere (product.local.json has no update_url)"))
+    print("Weather contact: " + product.get("weather_contact", "none, so no weather (product.local.json has no weather_contact)"))
     print(f"Updates: signature required, key {mark}" if mark else
           "Updates: NOT SIGNED (no update key found)")
     env.Append(CPPPATH=[str(out)])

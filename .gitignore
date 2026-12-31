@@ -10,4 +10,6 @@ private/
 /.wifi.local.json*
 /clock.local.json*
 /.clock.local.json*
+/product.local.json*
+/.product.local.json*
 tools/__pycache__/

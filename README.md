@@ -1,6 +1,6 @@
 # TSRS Crew · v0.7.11-beta
 
-TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the time every minute. It runs on a 2.8-inch ESP32 touch display board and is meant for a 3D-printed case.
+TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the time every minute. This is its open-source firmware, for a 2.8-inch ESP32 touch display board.
 
 | Feature | What it does |
 | --- | --- |
@@ -158,7 +158,7 @@ The place is the city chosen on the ZONE page. In **Automatic** it is where ipwh
 
 - The clock asks once after it comes online and then about every three hours, at a time that differs from clock to clock and never in the first minute of an hour. After a failure it asks again in half an hour, and after a refusal it waits a day. A reading older than nine hours is no longer shown.
 - Each request carries the place to two decimals, about a kilometre, and names the firmware and a contact, as the service's [terms](https://api.met.no/doc/TermsOfService) require. MET Norway sees the clock's public address with it.
-- The contact is `CREW_WEATHER_CONTACT` in `platformio.ini`. **A build made from this code by anyone else must put its own site or address there**, or leave the flag out, which builds a clock with no weather. The terms ask to be read and accepted by a person before the service is used.
+- The contact is `weather_contact` in `product.local.json`, which is not part of this repository. **Whoever builds this firmware names their own site or address there**, after reading and accepting the terms, which ask for that to be done by a person. Without it the build has no weather. See [Your own build](#your-own-build).
 - The service is free, has no guarantee of availability and offers none.
 
 # Building the firmware
@@ -183,6 +183,23 @@ export PLATFORMIO_CORE_DIR="$PWD/.pio-core"
 - The version shown on the startup screen and the SYSTEM page comes from `CREW_VERSION` in `platformio.ini`.
 - The serial log is at 115200 baud. A good start prints `TSRS Crew v... strip=ready`.
 
+## Your own build
+
+Two things belong to whoever makes a build and are kept out of this repository: where its clocks look for updates, and the contact they give the weather service. Copy [product.example.json](product.example.json) to `product.local.json`, which git ignores, and put your own values in it:
+
+```json
+{
+  "update_url": "https://updates.example.com/clock/manifest.json",
+  "weather_contact": "example.com"
+}
+```
+
+Both are optional. Without `update_url` the clock has no updates over Wi-Fi, and without `weather_contact` it has no weather. The build log prints what it used, as `Updates from: ...` and `Weather contact: ...`.
+
+- `update_url` must be an HTTPS address of a manifest you publish. See [Updates over Wi-Fi](#updates-over-wi-fi).
+- `weather_contact` is a site or an e-mail address where the makers of the build can be reached. See [Weather](#weather).
+- `update-key.pub.pem` in this repository is the key the project's own releases are signed with. For updates of your own, create your own key pair as described under [Signing](#signing), which replaces that file. Without the matching private key, a build that keeps it can never accept an update.
+
 ## Touch calibration
 
 The touch controller reports raw values that differ between boards, so each clock can be calibrated by its owner. **Touch** on the SYSTEM page shows four crosses to press, one in each corner. Holding a finger anywhere on the screen for ten seconds starts the same thing, which works however far out the touch is. The result is stored on the clock, survives updates and replaces the value the firmware was built with.
@@ -190,7 +207,7 @@ The touch controller reports raw values that differ between boards, so each cloc
 - Presses that do not agree with each other, such as a missed cross, are refused and asked for again, three times at most. Then the clock keeps what it had.
 - With no press for 30 seconds it gives up and changes nothing.
 
-The value built into the firmware is the starting point for a clock that was never calibrated. The touch controller reports raw values that differ between boards. `CREW_TOUCH_CALIBRATION` in `platformio.ini` holds the raw readings at the left, right, top and bottom edges, then whether the controller's two channels are exchanged. To measure a board, upload `crew_auto_calibrate`, press the four crosses it shows and read the `Calibrate target` lines at 115200 baud. The crosses sit 20 pixels in from each edge, so extend the readings outwards by 20 pixels to get the edge values.
+The value built into the firmware is the starting point for a clock that was never calibrated. `CREW_TOUCH_CALIBRATION` in `platformio.ini` holds the raw readings at the left, right, top and bottom edges, then whether the controller's two channels are exchanged. To measure a board, upload `crew_auto_calibrate`, press the four crosses it shows and read the `Calibrate target` lines at 115200 baud. The crosses sit 20 pixels in from each edge, so extend the readings outwards by 20 pixels to get the edge values.
 
 ## Display detection
 
@@ -208,13 +225,7 @@ The clock also looks by itself: two minutes after it comes online, then once a d
 
 `crew_auto_old` is a bench build that claims version 0.0.1 and looks after twenty seconds, for seeing the arrow without publishing anything.
 
-The address is `server` in the `[product]` section of `platformio.ini`:
-
-```ini
-server = -DCREW_UPDATE_URL=\"https://updates.northwindlab.com/tsrs-crew/manifest.json\"
-```
-
-It is built into every clock, so that address has to keep working for as long as clocks in use should receive updates.
+The address is `update_url` in `product.local.json`, which is not part of this repository. See [Your own build](#your-own-build). It is built into the firmware, so it has to keep working for as long as clocks running that build should receive updates. A build without it reports that no update server is set.
 
 The address must use HTTPS and point to a manifest in the ESP Web Tools format. The clock uses the `ESP32` build, takes the part at offset 65536 as the application and requires a `sha256` field on it:
 
@@ -241,13 +252,13 @@ The address must use HTTPS and point to a manifest in the ESP Web Tools format. 
 - Only a version strictly higher than the running one is installed. Text after the numbers is ignored, so `0.7.1-beta` and `0.7.1` count as the same version.
 - The image is written to the idle slot. The clock switches to it only if its SHA-256 matches the manifest.
 - A new image is on probation until the clock has joined Wi-Fi and synchronised its time. If it fails to start, or the clock is restarted before then, the previous version comes back.
-- Each slot holds 2,031,616 bytes. `crew_auto` uses about 56% of that.
+- Each slot holds 2,031,616 bytes. `crew_auto` uses about 59% of that.
 
 ### Signing
 
 A build that finds `update-key.pub.pem` in the project root accepts an update only if the manifest also carries a `signature` made with the matching private key. The signature covers the version and the checksum together, and the clock checks it before downloading anything. An unsigned or wrongly signed manifest is refused, even from the right address. The build log says which applies: `Updates: signature required, key ...` or `Updates: NOT SIGNED`.
 
-Create the key pair once, before the first clock leaves your hands:
+Create the key pair once, before installing the firmware on any clock you mean to update later:
 
 ```sh
 tools/sign-update.py keygen
@@ -261,7 +272,7 @@ For each release:
 2. Copy `.pio/build/crew_auto/firmware.bin` into a release folder under a new name such as `072-firmware.bin`. Files with this extension are cached on the way to the clock, so never reuse a name.
 3. Write `manifest.json` beside it with the new `version` and `path`.
 4. Run `tools/sign-update.py sign release/manifest.json`.
-5. Upload the application file first and the manifest last, into `tsrs-crew/` on the update site.
+5. Upload the application file first and the manifest last, to the update site.
 
 It fills in `sha256` and `signature` for the application part. The command needs `openssl`. The key is ECDSA P-256.
 
@@ -278,7 +289,7 @@ Bench builds exercise this path against the installer files SegmentCrew publishe
 - A real DS3231 module. See [Battery clock module](#battery-clock-module).
 - The hand-set clock's drift over days, and a real board that has never had a network. The bench build only ignores the one it has.
 - A half-lit room. Readings between the two light limits keep the current level.
-- Third-party terms in writing. MET Norway states its data may be used for any purpose with credit, and asks direct use from many clients to stay moderate. Google states its time service may be used in commercial products. ipwho.is advertises commercial use of its free endpoint, 1,000 requests a day per address, but its terms speak of personal or internal business use. Ask them before selling in volume.
+- Third-party terms in writing. MET Norway states its data may be used for any purpose with credit, and asks direct use from many clients to stay moderate. Google states its time service may be used in commercial products. ipwho.is allows 1,000 requests a day per address on its free endpoint and advertises commercial use of it, but its terms speak of personal or internal business use. Anyone handing out clocks in number should ask them first.
 
 # Credits and license
 

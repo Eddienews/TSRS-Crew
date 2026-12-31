@@ -1,0 +1,4 @@
+{
+  "update_url": "https://updates.example.com/clock/manifest.json",
+  "weather_contact": "example.com"
+}

@@ -8,6 +8,7 @@
 #include <mbedtls/sha256.h>
 #include <mbedtls/pk.h>
 #include "UpdateKey.hpp"
+#include "ProductConfig.hpp"
 #include "AutoZone.hpp"
 #include "Touch.hpp"
 #include "Text.hpp"
@@ -27,7 +28,7 @@ namespace update {
 #ifdef CREW_UPDATE_URL
 constexpr const char *source=CREW_UPDATE_URL;
 #else
-constexpr const char *source=nullptr;
+constexpr const char *source=productcfg::updateUrl; // From product.local.json, or nowhere.
 #endif
 #ifdef CREW_UPDATE_PLAIN_HTTP
 constexpr bool plainOk=true;

@@ -6,19 +6,17 @@
 #include <esp_http_client.h>
 #include <rom/miniz.h>
 #include "WeatherModel.hpp"
+#include "ProductConfig.hpp"
 
 // Temperature and sky on the clock face, from MET Norway's Locationforecast
 // (api.met.no, CC BY 4.0: "Data from MET Norway"). Its terms ask each
 // request to name the application and a contact, so the feature exists only
-// in a build that sets CREW_WEATHER_CONTACT. A fork must name its own.
+// in a build whose product.local.json gives a weather_contact. Each maker
+// of builds names their own.
 extern "C" esp_err_t esp_crt_bundle_attach(void *conf);
 
 namespace weather {
-#ifdef CREW_WEATHER_CONTACT
-constexpr const char *contact=CREW_WEATHER_CONTACT;
-#else
-constexpr const char *contact=nullptr;
-#endif
+constexpr const char *contact=productcfg::weatherContact; // From product.local.json, or no weather.
 constexpr size_t keep=4096; // The first forecast step sits well inside this.
 
 static weathermodel::Reading reading;
