@@ -177,7 +177,7 @@ export PLATFORMIO_CORE_DIR="$PWD/.pio-core"
 ```
 
 - Uploading replaces whatever firmware the board has. To keep a copy, read the whole 4 MB flash with esptool first. [SEGMENTCREW.md](SEGMENTCREW.md#usb-and-first-flash) has a step-by-step procedure.
-- The first installation must be this full upload over USB, because the firmware uses its own partition table with two application slots. Later versions can arrive [over Wi-Fi](#updates-over-wi-fi).
+- The first installation must be a full one over USB, this upload or the [browser installer](#browser-installer), because the firmware uses its own partition table with two application slots. Later versions can arrive [over Wi-Fi](#updates-over-wi-fi).
 - On macOS with a CH340 adapter, set `upload_speed = 115200` in the `[hardware]` section of `platformio.ini` if uploads fail.
 - Saved Wi-Fi networks and menu choices survive an upload.
 - The version shown on the startup screen and the SYSTEM page comes from `CREW_VERSION` in `platformio.ini`.
@@ -269,12 +269,10 @@ This writes the private key to `private/update-key.pem`, which git ignores, and 
 For each release:
 
 1. Raise `CREW_VERSION` in `platformio.ini` and build `crew_auto`.
-2. Copy `.pio/build/crew_auto/firmware.bin` into a release folder under a new name such as `072-firmware.bin`. Files with this extension are cached on the way to the clock, so never reuse a name.
-3. Write `manifest.json` beside it with the new `version` and `path`.
-4. Run `tools/sign-update.py sign release/manifest.json`.
-5. Upload the application file first and the manifest last, to the update site.
+2. Run `tools/make-release.py release`, naming a new or empty folder. It copies the four images under names that carry the version, writes `manifest.json`, signs it, and adds the [installer page](#browser-installer).
+3. Upload the images first and `manifest.json` last, to the update site.
 
-It fills in `sha256` and `signature` for the application part. The command needs `openssl`. The key is ECDSA P-256.
+Images are cached on the way to the clock, which is why each release has new file names. The signing needs `openssl`. The key is ECDSA P-256. `tools/sign-update.py sign` signs a manifest written by hand.
 
 Without `update-key.pub.pem` the clock relies on HTTPS and the checksum alone. Then anyone who controls the address controls the clocks that use it.
 
@@ -282,8 +280,26 @@ Version 0.7.1 was published this way and installed from that page, then named AB
 
 Bench builds exercise this path against the installer files SegmentCrew publishes, trusting a separate key in `tools/bench-update-key.pub.pem`: `crew_ota_test` installs a signed image, `crew_ota_wrong` is signed for a checksum the download does not match, `crew_ota_badsig` carries a signature made for something else, `crew_ota_unsigned` carries none, and `crew_ota_crash` stops at startup to trigger rollback. Only the first may install.
 
+## Browser installer
+
+[installer/index.html](installer/index.html) is a page that writes the firmware to a board over USB from Chrome or Edge on a computer, with nothing to install. It uses [ESP Web Tools](https://esphome.github.io/esp-web-tools/) and reads the same `manifest.json` as the clocks, so one upload serves both. The page follows the browser's language: English, Portuguese or Spanish.
+
+`tools/make-release.py` puts the page in the release folder. The page also needs ESP Web Tools 10.5.2 beside it, in a folder named `esp-web-tools-10.5.2`:
+
+```sh
+npm pack esp-web-tools@10.5.2
+tar xzf esp-web-tools-10.5.2.tgz
+cp -R package/dist/web release/esp-web-tools-10.5.2
+cp package/LICENSE release/esp-web-tools-10.5.2/
+```
+
+- The page must be served over HTTPS, which browsers require for USB access.
+- A board that already runs the firmware keeps its Wi-Fi and settings, unless the person installing chooses to erase the device.
+- The page's link to the source code points at this repository. Change it in a page of your own.
+
 ## Not yet verified
 
+- The browser installer from start to finish. Its files were written to a board with esptool and the page was opened in Chrome, but nobody has yet pressed its button with a board attached.
 - An ILI9341 display. Detection falls back to it and uses the library's own sequence, but neither the picture nor the touch orientation has been checked on one.
 - Other units. The light limits and the built-in touch calibration come from a single board. Owners can calibrate touch themselves, but the light limits are fixed.
 - A real DS3231 module. See [Battery clock module](#battery-clock-module).

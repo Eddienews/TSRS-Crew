@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TSRS Crew installer</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0d1117;color:#e6edf3;font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:40px 20px 56px}
+h1{font-size:34px;margin:0 0 4px;letter-spacing:.5px}
+h2{font-size:19px;margin:34px 0 8px}
+.version{color:#8b949e;margin:0 0 22px}
+ol,ul{padding-left:22px;margin:8px 0}
+li{margin:7px 0}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:22px;margin:26px 0;text-align:center}
+button{font:inherit;font-weight:600;color:#0d1117;background:#3fb950;border:0;border-radius:8px;padding:13px 30px;cursor:pointer}
+button:hover{background:#56d364}
+.note{color:#8b949e;font-size:15px}
+.warn{color:#e3b341}
+a{color:#58a6ff}
+code{background:#161b22;border:1px solid #30363d;border-radius:5px;padding:1px 6px;font-size:15px}
+footer{margin-top:44px;padding-top:18px;border-top:1px solid #30363d;font-size:14px;color:#8b949e}
+footer a{margin-right:16px}
+esp-web-install-button:not(:defined){display:none}
+esp-web-install-button:defined~#loading{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>TSRS Crew</h1>
+<p class="version"><span data-t>Installer</span> · <span id="version">…</span></p>
+<p data-t>This page puts the TSRS Crew clock firmware on an ESP32-2432S028 display board, the "Cheap Yellow Display", over USB. Nothing needs to be installed on the computer.</p>
+
+<div class="card">
+<esp-web-install-button manifest="manifest.json">
+<button slot="activate" data-t>Install TSRS Crew</button>
+<p slot="unsupported" class="warn" data-t>This browser cannot reach USB devices. Safari and Firefox are among those that cannot. Open this page in Chrome or Edge on a computer.</p>
+<p slot="not-allowed" class="warn" data-t>This page must be opened over HTTPS to use USB.</p>
+</esp-web-install-button>
+<p id="loading" class="note" data-t>Loading the installer…</p>
+<p class="note" id="replaces" data-t>Installing replaces whatever firmware is on the board.</p>
+</div>
+
+<h2 data-t>Steps</h2>
+<ol>
+<li data-t>Connect the board to the computer with a USB cable that carries data. Many cables only charge.</li>
+<li data-t>Press Install and pick the board in the list. It appears as "USB Serial" or "CH340".</li>
+<li data-t>Confirm and wait about two minutes. Keep the cable connected until it says it is done.</li>
+<li data-t>The clock starts and shows how to connect it to Wi-Fi from a phone.</li>
+</ol>
+
+<h2 data-t>Good to know</h2>
+<ul>
+<li data-t>A clock that already runs TSRS Crew keeps its Wi-Fi and settings, unless you choose to erase the device when asked. It can also update itself from its own menu, on the SYSTEM page.</li>
+<li data-t>If the board is not in the list, try another cable or USB port. Windows and older macOS may need the CH340 driver from the chip's maker.</li>
+<li data-t>If the installation stops at the start, hold the BOOT button on the back of the board while pressing Install.</li>
+<li data-t>The firmware is built for a board with 4 MB of flash. It recognises the two displays these boards come with.</li>
+</ul>
+
+<footer>
+<a href="https://github.com/Eddienews/TSRS-Crew" data-t>Source code</a>
+<a href="NOTICES.txt" data-t>Licences and notices</a>
+<a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>
+</footer>
+</main>
+<script>
+// The page follows the browser's language, as the clock's setup page does.
+const words={pt:{
+"Installer":"Instalador",
+"This page puts the TSRS Crew clock firmware on an ESP32-2432S028 display board, the \"Cheap Yellow Display\", over USB. Nothing needs to be installed on the computer.":"Esta página grava o firmware do relógio TSRS Crew numa placa com tela ESP32-2432S028, a \"Cheap Yellow Display\", pelo USB. Não é preciso instalar nada no computador.",
+"Install TSRS Crew":"Instalar o TSRS Crew",
+"This browser cannot reach USB devices. Safari and Firefox are among those that cannot. Open this page in Chrome or Edge on a computer.":"Este navegador não acessa dispositivos USB. O Safari e o Firefox estão entre os que não acessam. Abra esta página no Chrome ou no Edge, num computador.",
+"This page must be opened over HTTPS to use USB.":"Esta página precisa ser aberta por HTTPS para usar o USB.",
+"Loading the installer…":"Carregando o instalador…",
+"Installing replaces whatever firmware is on the board.":"A instalação substitui o firmware que estiver na placa.",
+"Steps":"Passos",
+"Connect the board to the computer with a USB cable that carries data. Many cables only charge.":"Ligue a placa ao computador com um cabo USB que transmita dados. Muitos cabos só carregam.",
+"Press Install and pick the board in the list. It appears as \"USB Serial\" or \"CH340\".":"Clique em Instalar e escolha a placa na lista. Ela aparece como \"USB Serial\" ou \"CH340\".",
+"Confirm and wait about two minutes. Keep the cable connected until it says it is done.":"Confirme e espere uns dois minutos. Mantenha o cabo ligado até aparecer o aviso de conclusão.",
+"The clock starts and shows how to connect it to Wi-Fi from a phone.":"O relógio liga e mostra como conectá-lo ao Wi-Fi pelo celular.",
+"Good to know":"Bom saber",
+"A clock that already runs TSRS Crew keeps its Wi-Fi and settings, unless you choose to erase the device when asked. It can also update itself from its own menu, on the SYSTEM page.":"Um relógio que já usa o TSRS Crew mantém o Wi-Fi e os ajustes, a não ser que você escolha apagar o dispositivo quando for perguntado. Ele também se atualiza sozinho pelo próprio menu, na página SISTEMA.",
+"If the board is not in the list, try another cable or USB port. Windows and older macOS may need the CH340 driver from the chip's maker.":"Se a placa não aparecer na lista, tente outro cabo ou outra porta USB. O Windows e versões antigas do macOS podem precisar do driver CH340, do fabricante do chip.",
+"If the installation stops at the start, hold the BOOT button on the back of the board while pressing Install.":"Se a instalação parar logo no começo, segure o botão BOOT atrás da placa enquanto clica em Instalar.",
+"The firmware is built for a board with 4 MB of flash. It recognises the two displays these boards come with.":"O firmware é feito para placas com 4 MB de flash. Ele reconhece os dois tipos de tela com que essas placas vêm.",
+"Source code":"Código-fonte","Licences and notices":"Licenças e avisos"},
+es:{
+"Installer":"Instalador",
+"This page puts the TSRS Crew clock firmware on an ESP32-2432S028 display board, the \"Cheap Yellow Display\", over USB. Nothing needs to be installed on the computer.":"Esta página graba el firmware del reloj TSRS Crew en una placa con pantalla ESP32-2432S028, la \"Cheap Yellow Display\", por USB. No hace falta instalar nada en el ordenador.",
+"Install TSRS Crew":"Instalar TSRS Crew",
+"This browser cannot reach USB devices. Safari and Firefox are among those that cannot. Open this page in Chrome or Edge on a computer.":"Este navegador no accede a dispositivos USB. Safari y Firefox están entre los que no acceden. Abre esta página en Chrome o Edge, en un ordenador.",
+"This page must be opened over HTTPS to use USB.":"Esta página debe abrirse por HTTPS para usar el USB.",
+"Loading the installer…":"Cargando el instalador…",
+"Installing replaces whatever firmware is on the board.":"La instalación sustituye el firmware que tenga la placa.",
+"Steps":"Pasos",
+"Connect the board to the computer with a USB cable that carries data. Many cables only charge.":"Conecta la placa al ordenador con un cable USB que transmita datos. Muchos cables solo cargan.",
+"Press Install and pick the board in the list. It appears as \"USB Serial\" or \"CH340\".":"Pulsa Instalar y elige la placa en la lista. Aparece como \"USB Serial\" o \"CH340\".",
+"Confirm and wait about two minutes. Keep the cable connected until it says it is done.":"Confirma y espera unos dos minutos. Mantén el cable conectado hasta que avise de que ha terminado.",
+"The clock starts and shows how to connect it to Wi-Fi from a phone.":"El reloj arranca y muestra cómo conectarlo al Wi-Fi desde el móvil.",
+"Good to know":"Conviene saber",
+"A clock that already runs TSRS Crew keeps its Wi-Fi and settings, unless you choose to erase the device when asked. It can also update itself from its own menu, on the SYSTEM page.":"Un reloj que ya usa TSRS Crew conserva el Wi-Fi y los ajustes, salvo que elijas borrar el dispositivo cuando se pregunte. También se actualiza solo desde su propio menú, en la página SISTEMA.",
+"If the board is not in the list, try another cable or USB port. Windows and older macOS may need the CH340 driver from the chip's maker.":"Si la placa no aparece en la lista, prueba otro cable u otro puerto USB. Windows y versiones antiguas de macOS pueden necesitar el controlador CH340, del fabricante del chip.",
+"If the installation stops at the start, hold the BOOT button on the back of the board while pressing Install.":"Si la instalación se detiene al empezar, mantén pulsado el botón BOOT de la parte trasera de la placa mientras pulsas Instalar.",
+"The firmware is built for a board with 4 MB of flash. It recognises the two displays these boards come with.":"El firmware está hecho para placas con 4 MB de flash. Reconoce los dos tipos de pantalla con que vienen estas placas.",
+"Source code":"Código fuente","Licences and notices":"Licencias y avisos"}};
+// Where nothing can be installed, saying what installing does only confuses.
+if(!window.isSecureContext || !("serial" in navigator || "usb" in navigator))
+  document.getElementById("replaces").hidden=true;
+const pick=(navigator.language||"en").slice(0,2).toLowerCase();
+if(words[pick]){
+  document.documentElement.lang=pick;
+  for(const node of document.querySelectorAll("[data-t]")){
+    const to=words[pick][node.textContent.trim()];
+    if(to) node.textContent=to;
+  }
+}
+fetch("manifest.json",{cache:"no-store"}).then(r=>r.json()).then(m=>{
+  document.getElementById("version").textContent="v"+m.version;
+}).catch(()=>{document.getElementById("version").textContent="";});
+</script>
+<script type="module" src="esp-web-tools-10.5.2/install-button.js"></script>
+</body>
+</html>

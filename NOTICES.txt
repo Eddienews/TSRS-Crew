@@ -22,7 +22,7 @@ TFT_eSPI 2.5.43 by Bodmer and contributors
 https://registry.platformio.org/libraries/bodmer/TFT_eSPI
 IANA time zone database 2026f (public domain)
 https://www.iana.org/time-zones
-ESP Web Tools 10.5.2 (loaded separately), Apache 2.0
+ESP Web Tools 10.5.2 (not in the firmware; served beside the installer page), Apache 2.0
 https://github.com/esphome/esp-web-tools
 
 MIT License
