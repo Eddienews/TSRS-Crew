@@ -445,8 +445,67 @@ void nightMode() {
     other.nightUntil=24;
     TEST_ASSERT_FALSE(valid(other));
     // Records saved by earlier releases are eight bytes and keep loading.
-    TEST_ASSERT_EQUAL(11,sizeof(Settings));
     TEST_ASSERT_EQUAL(8,offsetof(Settings,night));
+}
+
+void alarmDaysAndSnooze() {
+    using namespace menu;
+    using namespace alarmmodel;
+    Settings s;
+    TEST_ASSERT_EQUAL_STRING("RING",titles[ringPage]);
+    TEST_ASSERT_EQUAL(AlarmDays,hit(160,40,ringPage));
+    TEST_ASSERT_EQUAL(AlarmSnooze,hit(160,80,ringPage));
+    TEST_ASSERT_EQUAL_STRING("Every day",value(s,AlarmDays));
+    TEST_ASSERT_EQUAL_STRING("5 min",value(s,AlarmSnooze));
+    advance(s,AlarmDays);
+    TEST_ASSERT_EQUAL_STRING("Mon-Fri",value(s,AlarmDays));
+    advance(s,AlarmDays);
+    TEST_ASSERT_EQUAL_STRING("Sat-Sun",value(s,AlarmDays));
+    advance(s,AlarmDays);
+    TEST_ASSERT_EQUAL(0,s.alarmDays);
+    advance(s,AlarmSnooze);
+    TEST_ASSERT_EQUAL_STRING("10 min",value(s,AlarmSnooze));
+    advance(s,AlarmSnooze);
+    TEST_ASSERT_EQUAL_STRING("Off",value(s,AlarmSnooze));
+    TEST_ASSERT_TRUE(valid(s));
+    Settings bad=s;
+    bad.alarmDays=3;
+    TEST_ASSERT_FALSE(valid(bad));
+    // Sunday is 0 and Saturday is 6.
+    for(int day=0;day<7;++day) {
+        TEST_ASSERT_TRUE(onDay(0,day));
+        TEST_ASSERT_EQUAL(day>=1 && day<=5,onDay(1,day));
+        TEST_ASSERT_EQUAL(day==0 || day==6,onDay(2,day));
+    }
+    TEST_ASSERT_EQUAL(0,snoozeMs(0));
+    TEST_ASSERT_EQUAL(300000,snoozeMs(1));
+    TEST_ASSERT_EQUAL(600000,snoozeMs(2));
+    // Left half snoozes, right half stops. With snooze off every touch stops.
+    TEST_ASSERT_EQUAL(Snooze,answer(0,1));
+    TEST_ASSERT_EQUAL(Snooze,answer(159,2));
+    TEST_ASSERT_EQUAL(Stop,answer(160,1));
+    TEST_ASSERT_EQUAL(Stop,answer(10,0));
+    // A weekday alarm stays silent on Saturday and rings on Monday.
+    Settings set;
+    set.alarmOn=1;
+    set.alarmHour=6;
+    set.alarmMinute=30;
+    set.alarmDays=1;
+    Ring ring;
+    tm t{};
+    t.tm_year=127; t.tm_hour=6; t.tm_min=30;
+    t.tm_yday=1; t.tm_wday=6;
+    TEST_ASSERT_FALSE(due(ring,set,t));
+    t.tm_yday=3; t.tm_wday=1;
+    TEST_ASSERT_TRUE(due(ring,set,t));
+    set.alarmDays=2;
+    t.tm_yday=4; t.tm_wday=2;
+    TEST_ASSERT_FALSE(due(ring,set,t));
+    t.tm_yday=9; t.tm_wday=0;
+    TEST_ASSERT_TRUE(due(ring,set,t));
+    // Records saved by earlier releases keep loading.
+    TEST_ASSERT_EQUAL(13,sizeof(Settings));
+    TEST_ASSERT_EQUAL(11,offsetof(Settings,alarmDays));
 }
 
 void lookupRetries() {
@@ -598,7 +657,7 @@ void touchMenu() {
     for(Target action : {Done,Wifi,More,None,AlarmTest,Version,Update}) advance(s,action);
     TEST_ASSERT_TRUE(same(s,Settings{}));
     // The first release stored three bytes. The record may only grow.
-    TEST_ASSERT_EQUAL(11,sizeof(Settings));
+    TEST_ASSERT_EQUAL(13,sizeof(Settings));
     TEST_ASSERT_EQUAL(5,offsetof(Settings,alarmOn));
     TEST_ASSERT_EQUAL(3,offsetof(Settings,theme));
     // Bars and small text must stand out from every background.
@@ -1072,6 +1131,7 @@ int main() {
     RUN_TEST(lookupRetries);
     RUN_TEST(zoneMenu);
     RUN_TEST(nightMode);
+    RUN_TEST(alarmDaysAndSnooze);
     RUN_TEST(outlinedClock);
     RUN_TEST(headerFormat);
     RUN_TEST(staggeredExits);

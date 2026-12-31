@@ -13,6 +13,8 @@ static bool ringing=false, chirping=false;
 static bool hold=false; // The clock is being set, so passing the alarm time means nothing.
 static uint32_t began=0;
 static int pitch=0;
+static bool snoozing=false; // Stopped for now, due to ring again at snoozeAt.
+static uint32_t snoozeAt=0;
 
 inline void begin() {
     ledcSetup(channel,2300,10);
@@ -32,6 +34,21 @@ inline void stop() {
     sound(0);
 }
 
+// The owner is up: no more ringing until the next alarm time.
+inline void dismiss() {
+    snoozing=false;
+    stop();
+}
+
+inline void snooze(uint32_t now) {
+    const uint32_t wait=alarmmodel::snoozeMs(settings::now.alarmSnooze);
+    if(!ringing || !wait) return dismiss();
+    stop();
+    snoozing=true;
+    snoozeAt=now+wait;
+    Serial.printf("Alarm snoozed for %u minutes\n",wait/60000u);
+}
+
 inline void chirp() {
     if(ringing) return;
     chirping=true;
@@ -47,10 +64,17 @@ inline void tick(uint32_t now) {
         autozone::localTime(utc,local);
         if(alarmmodel::due(ring,settings::now,local)) {
             ringing=true;
-            chirping=false;
+            chirping=snoozing=false;
             began=now;
             Serial.printf("Alarm ringing %02d:%02d\n",local.tm_hour,local.tm_min);
         }
+    }
+    if(snoozing && !settings::now.alarmOn) snoozing=false; // Switched off on the menu.
+    if(snoozing && !hold && int32_t(now-snoozeAt)>=0) {
+        ringing=true;
+        chirping=snoozing=false;
+        began=now;
+        Serial.println("Alarm ringing after snooze");
     }
     if(ringing && now-began>=alarmmodel::ringMs) stop();
     else if(chirping && now-began>=alarmmodel::chirpMs) stop();

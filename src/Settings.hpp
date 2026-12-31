@@ -13,7 +13,7 @@ inline void load() {
     Preferences prefs;
     if(!prefs.begin("crew-set",false)) return;
     // Each release appended fields. Fields a record lacks keep their defaults.
-    struct { const char *key; size_t size; } records[]={{"v4",sizeof(now)},{"v3",8},{"v2",5},{"v1",3}};
+    struct { const char *key; size_t size; } records[]={{"v5",sizeof(now)},{"v4",11},{"v3",8},{"v2",5},{"v1",3}};
     for(const auto &record : records) {
         menu::Settings saved=now;
         if(prefs.getBytesLength(record.key)!=record.size ||
@@ -62,6 +62,6 @@ inline bool saveZone(const char *name) {
 
 inline bool save() {
     Preferences prefs;
-    return prefs.begin("crew-set",false) && prefs.putBytes("v4",&now,sizeof(now))==sizeof(now);
+    return prefs.begin("crew-set",false) && prefs.putBytes("v5",&now,sizeof(now))==sizeof(now);
 }
 }

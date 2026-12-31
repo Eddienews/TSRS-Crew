@@ -472,6 +472,34 @@ void previewLook(TFT_eSPI &screen) {
     strip.pushSprite(0,144);
 }
 
+#ifdef CREW_TOUCH_MENU
+// Shown while the alarm rings with snooze on: the left half snoozes, the right half stops.
+void ringing() {
+    lcd.fillScreen(menu::paper);
+    lcd.setTextDatum(MC_DATUM);
+    lcd.setTextColor(TFT_WHITE,menu::paper);
+    lcd.setTextSize(3);
+    lcd.drawString("ALARM",160,36);
+    lcd.setTextSize(5);
+    lcd.setTextColor(menu::accent,menu::paper);
+    char time[12];
+    const int hour=settings::now.alarmHour, minute=settings::now.alarmMinute;
+    if(settings::now.twelveHour) snprintf(time,sizeof(time),"%d:%02d %s",hour%12 ? hour%12 : 12,minute,hour<12 ? "AM" : "PM");
+    else snprintf(time,sizeof(time),"%02d:%02d",hour,minute);
+    lcd.drawString(time,160,92);
+    lcd.setTextSize(3);
+    lcd.drawRoundRect(10,140,145,90,8,menu::accent);
+    lcd.drawString("SNOOZE",82,175);
+    lcd.setTextSize(2);
+    lcd.drawString(menu::value(settings::now,menu::AlarmSnooze),82,207);
+    lcd.fillRoundRect(165,140,145,90,8,menu::accent);
+    lcd.setTextSize(3);
+    lcd.setTextColor(menu::button,menu::accent);
+    lcd.drawString("STOP",237,185);
+    lcd.setTextDatum(TL_DATUM);
+}
+#endif
+
 void restoreClock() {
     applyLook();
     lcd.fillScreen(look->paper);
@@ -621,10 +649,27 @@ void loop() {
         delay(3);
         return;
     }
-    // The next tap or BOOT press only stops a ringing alarm.
+    // A ringing alarm takes the screen when it offers snooze. Otherwise the
+    // next tap or BOOT press only stops it.
+    static bool ringScreen=false;
+    if(ringScreen && !alarmclock::ringing) {
+        ringScreen=false;
+        restoreClock();
+    }
     if(alarmclock::ringing) {
-        if(touch::poll(millis()).fresh || digitalRead(CREW_SETUP_BUTTON)==LOW) alarmclock::stop();
-        if(menu::open) {
+        if(settings::now.alarmSnooze && !starting && !ringScreen) {
+            if(menu::open) menu::close(lcd);
+            ringing();
+            ringScreen=true;
+        }
+        const touch::Tap tap=touch::poll(millis());
+        if(digitalRead(CREW_SETUP_BUTTON)==LOW) alarmclock::dismiss();
+        else if(tap.fresh) {
+            if(ringScreen && alarmmodel::answer(tap.at.x,settings::now.alarmSnooze)==alarmmodel::Snooze)
+                alarmclock::snooze(millis());
+            else alarmclock::dismiss();
+        }
+        if(menu::open || ringScreen) {
             delay(3);
             return;
         }
