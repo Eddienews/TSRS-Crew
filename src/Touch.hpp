@@ -7,7 +7,8 @@
 namespace touch {
 constexpr int clk=25, mosi=32, miso=39, cs=33, irq=36;
 constexpr int pressure=CREW_TOUCH_PRESSURE;
-constexpr touchmap::Calibration calibration{CREW_TOUCH_CALIBRATION};
+// The build's value, until the owner calibrates the clock: see TouchSetup.hpp.
+static touchmap::Calibration calibration{CREW_TOUCH_CALIBRATION};
 
 struct Raw { int x,y,z; };
 
@@ -88,6 +89,14 @@ struct Tap {
 };
 static touchmap::Point landed{0,0}; // Where the most recent press landed.
 static bool down=false;             // A finger is on the screen.
+static uint32_t downSince=0;
+
+// For a screen that read the panel itself: the finger seen before it began
+// is no longer there, and must not count as still held.
+inline void forget() { down=false; }
+
+// How long the finger has been there, or 0.
+inline uint32_t heldFor(uint32_t now) { return down ? now-downSince : 0; }
 
 // Call often. The interrupt pin also dips when the ADC samples the light
 // sensor, so a press needs pressure on two readings 20 ms apart.
@@ -107,6 +116,7 @@ inline Tap poll(uint32_t now) {
         clear=0;
         if(held<2 && ++held==2 && !down) {
             down=true;
+            downSince=now;
             tap.fresh=true;
             tap.at=touchmap::screen(raw.x,raw.y,calibration);
             landed=tap.at;

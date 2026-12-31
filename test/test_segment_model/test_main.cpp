@@ -644,6 +644,51 @@ void languages() {
     zoneChoice=0;
 }
 
+void touchCalibration() {
+    using namespace touchmap;
+    using Spot=touchmap::Point;
+    // Readings a board with these edges gives at the four crosses.
+    auto reading=[](Calibration c,Spot at) {
+        const int across=c.left+(c.right-c.left)*at.x/319, down=c.top+(c.bottom-c.top)*at.y/239;
+        return c.swapped ? Spot{down,across} : Spot{across,down};
+    };
+    for(Calibration board : {Calibration{199,3834,382,3714,true},Calibration{3700,300,3600,400,false},
+                             Calibration{250,3800,3750,300,true}}) {
+        Spot raw[targets];
+        for(int i=0;i<targets;++i) raw[i]=reading(board,target[i]);
+        Calibration found{};
+        TEST_ASSERT_TRUE(solve(raw,found));
+        TEST_ASSERT_EQUAL(board.swapped,found.swapped);
+        TEST_ASSERT_INT_WITHIN(12,board.left,found.left);
+        TEST_ASSERT_INT_WITHIN(12,board.right,found.right);
+        TEST_ASSERT_INT_WITHIN(12,board.top,found.top);
+        TEST_ASSERT_INT_WITHIN(12,board.bottom,found.bottom);
+        // A press in the middle of each menu row lands in that row.
+        for(int y=60;y<240;y+=40) {
+            const Spot raw2=reading(board,{160,y});
+            const Spot at=screen(raw2.x,raw2.y,found);
+            TEST_ASSERT_INT_WITHIN(3,160,at.x);
+            TEST_ASSERT_INT_WITHIN(3,y,at.y);
+        }
+    }
+    // The same spot pressed four times, and a cross missed by a long way.
+    Calibration found{};
+    Spot same[targets]={{2000,2000},{2000,2000},{2000,2000},{2000,2000}};
+    TEST_ASSERT_FALSE(solve(same,found));
+    Spot raw[targets];
+    for(int i=0;i<targets;++i) raw[i]=reading({199,3834,382,3714,true},target[i]);
+    raw[2]=raw[0];
+    TEST_ASSERT_FALSE(solve(raw,found));
+    TEST_ASSERT_TRUE(usable({199,3834,382,3714,true}));
+    TEST_ASSERT_TRUE(usable({3700,300,3600,400,false}));
+    TEST_ASSERT_FALSE(usable({0,0,0,0,false}));
+    TEST_ASSERT_FALSE(usable({200,3800,1000,1900,false}));
+    // The menu row that starts it.
+    menu::Settings s;
+    TEST_ASSERT_EQUAL_STRING("Calibrate",menu::value(s,menu::TouchSetup));
+    TEST_ASSERT_FALSE(menu::stepper(menu::TouchSetup));
+}
+
 void lookupRetries() {
     zones::Lookup job;
     TEST_ASSERT_FALSE(job.start(0));
@@ -768,7 +813,8 @@ void touchMenu() {
     TEST_ASSERT_EQUAL(AlarmTest,hit(160,199,2));
     TEST_ASSERT_EQUAL(Version,hit(160,40,pages-1));
     TEST_ASSERT_EQUAL(Update,hit(160,119,pages-1));
-    TEST_ASSERT_EQUAL(Wifi,hit(160,160,pages-1));
+    TEST_ASSERT_EQUAL(Wifi,hit(160,120,pages-1));
+    TEST_ASSERT_EQUAL(TouchSetup,hit(160,160,pages-1));
     TEST_ASSERT_EQUAL(None,hit(160,100,pages));
     TEST_ASSERT_EQUAL(2,rowOf(Date));
     TEST_ASSERT_EQUAL(1,rowOf(Crew));
@@ -1087,7 +1133,7 @@ void batteryClock() {
 
     using namespace menu;
     Settings s;
-    TEST_ASSERT_EQUAL(ClockChip,hit(160,120,pages-1));
+    TEST_ASSERT_EQUAL(ClockChip,hit(160,160,timePage));
     clockChip=0;
     TEST_ASSERT_EQUAL_STRING("None",value(s,ClockChip));
     clockChip=2;
@@ -1268,6 +1314,7 @@ int main() {
     RUN_TEST(zoneMenu);
     RUN_TEST(nightMode);
     RUN_TEST(languages);
+    RUN_TEST(touchCalibration);
     RUN_TEST(alarmDaysAndSnooze);
     RUN_TEST(outlinedClock);
     RUN_TEST(headerFormat);

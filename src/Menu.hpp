@@ -13,7 +13,7 @@
 // Tap the clock to open. Tap a row to change it. More turns the page.
 // Done or 20 idle seconds closes. Holding a minus or plus button repeats it.
 namespace menu {
-enum State : uint8_t { Closed, Open, JustClosed, WantsUpdate };
+enum State : uint8_t { Closed, Open, JustClosed, WantsUpdate, WantsTouch };
 constexpr uint16_t paper=0x10e4, rule=0x7410, accent=0x3fee, button=0x0842;
 constexpr uint32_t idleMs=20000;
 static bool open=false;
@@ -264,6 +264,10 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
     if(target==Update) {
         close(lcd);
         return WantsUpdate;
+    }
+    if(target==TouchSetup) {
+        close(lcd);
+        return WantsTouch;
     }
     if(target==Wifi && armed) {
         if(!same(before,settings::now)) settings::save();

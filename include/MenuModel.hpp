@@ -42,8 +42,9 @@ inline bool same(const Settings &a,const Settings &b) {
 
 // A 40-pixel title, four 40-pixel rows and a 40-pixel bar holding More and
 // Done. The second page has two rows and a preview where the others would be.
-// Wifi, AlarmTest and Update are actions, not values: Wi-Fi setup, a short
-// burst of the alarm sound, and a check for newer firmware. Version only
+// Wifi, AlarmTest, Update and TouchSetup are actions, not values: Wi-Fi
+// setup, a short burst of the alarm sound, a check for newer firmware and
+// touch calibration. Version only
 // shows what the clock is running. The Set targets change the clock itself
 // and TimeSource says where its time came from. ZonePick chooses the time
 // zone, and the two rows under it show what the clock is using. The Night
@@ -52,17 +53,17 @@ enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
                        AlarmOn, AlarmHour, AlarmMinute, AlarmTest,
                        SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource, ClockChip,
                        ZonePick, ZoneOffset, ZoneSource, NightMode, NightFrom, NightUntil,
-                       AlarmDays, AlarmSnooze, AlarmTone, Language,
+                       AlarmDays, AlarmSnooze, AlarmTone, Language, TouchSetup,
                        Version, Update, More, Done };
 constexpr int titleHeight=40, rowHeight=40, rows=4, pages=9, ringPage=3, nightPage=4, timePage=5, zonePage=7;
 constexpr Target layout[pages][rows]={{Language,Hours,Date,Light},{Theme,Crew,None,None},
                                       {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
                                       {AlarmDays,AlarmSnooze,AlarmTone,None},
                                       {NightMode,NightFrom,NightUntil,None},
-                                      {SetHour,SetMinute,TimeSource,None},
+                                      {SetHour,SetMinute,TimeSource,ClockChip},
                                       {SetDay,SetMonth,SetYear,None},
                                       {ZonePick,ZoneOffset,ZoneSource,None},
-                                      {Version,Update,ClockChip,Wifi}};
+                                      {Version,Update,Wifi,TouchSetup}};
 constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","RING","NIGHT","TIME","DATE","ZONE","SYSTEM"};
 static const char *about=""; // Firmware version text, set at startup.
 
@@ -167,7 +168,7 @@ inline const char *label(Target target) {
            target==SetMonth ? "Month" : target==SetYear ? "Year" : target==TimeSource ? "Set by" : target==ClockChip ? "Clock chip" :
            target==AlarmDays ? "Days" : target==AlarmSnooze ? "Snooze" : target==AlarmTone ? "Tone" :
            target==NightMode ? "Screen" : target==NightFrom ? "From" : target==NightUntil ? "Until" :
-           target==ZonePick ? "" : target==ZoneOffset ? "Offset" : target==ZoneSource ? "Source" : target==Language ? "Language" :
+           target==ZonePick ? "" : target==ZoneOffset ? "Offset" : target==ZoneSource ? "Source" : target==Language ? "Language" : target==TouchSetup ? "Touch" :
            target==Version ? "Version" : "Update";
 }
 
@@ -189,6 +190,7 @@ inline const char *value(const Settings &s,Target target) {
     static const char *const nights[]={"Normal","Dim","Off"};
     static const char *const days[]={"Every day","Mon-Fri","Sat-Sun"};
     static const char *const snoozes[]={"Off","5 min","10 min"};
+    if(target==TouchSetup) return "Calibrate";
     if(target==Language) return lang::names[s.language%lang::count];
     if(target==AlarmDays) return days[s.alarmDays%3];
     if(target==AlarmSnooze) return snoozes[s.alarmSnooze%3];
@@ -234,6 +236,39 @@ struct Point { int x,y; };
 inline int scale(int raw,int from,int to,int size) {
     int v=(raw-from)*(size-1)/(to-from);
     return v<0 ? 0 : v>=size ? size-1 : v;
+}
+
+// Edges far enough apart to tell positions from each other.
+inline bool usable(const Calibration &c) {
+    const int across=c.right-c.left, down=c.bottom-c.top;
+    return (across>=1500 || across<=-1500) && (down>=1500 || down<=-1500);
+}
+
+// Calibration by the owner: crosses 20 pixels in from each corner, pressed
+// in this order.
+constexpr int targets=4;
+constexpr Point target[targets]={{20,20},{300,20},{300,220},{20,220}};
+
+// Works out the edge readings from the raw reading at each cross. False if
+// the presses do not agree with each other, as when a cross was missed.
+inline bool solve(const Point raw[targets],Calibration &out) {
+    auto apart=[](int a,int b) { return a>b ? a-b : b-a; };
+    // Whichever channel changes more from left to right is the horizontal one.
+    const bool swapped=apart(raw[0].y+raw[3].y,raw[1].y+raw[2].y)>apart(raw[0].x+raw[3].x,raw[1].x+raw[2].x);
+    int across[targets], down[targets];
+    for(int i=0;i<targets;++i) {
+        across[i]=swapped ? raw[i].y : raw[i].x;
+        down[i]=swapped ? raw[i].x : raw[i].y;
+    }
+    constexpr int slack=300;
+    if(apart(across[0],across[3])>slack || apart(across[1],across[2])>slack ||
+       apart(down[0],down[1])>slack || apart(down[2],down[3])>slack) return false;
+    const int left=(across[0]+across[3])/2, right=(across[1]+across[2])/2;
+    const int top=(down[0]+down[1])/2, bottom=(down[2]+down[3])/2;
+    // The crosses are 280 and 200 pixels apart. Carry on to pixels 0, 319 and 239.
+    out={left-(right-left)*20/280,right+(right-left)*19/280,
+         top-(bottom-top)*20/200,bottom+(bottom-top)*19/200,swapped};
+    return usable(out);
 }
 
 inline Point screen(int rawX,int rawY,Calibration c) {

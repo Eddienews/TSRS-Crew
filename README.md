@@ -40,10 +40,10 @@ Tap the clock to open the menu. Tap a row to change it. The left button at the b
 | ALARM | **Alarm** on or off. **Hour** and **Minute** with minus and plus buttons. **Sound** plays a short test. |
 | RING | **Days** Every day, Mon-Fri or Sat-Sun. **Snooze** Off, 5 min or 10 min. **Tone** Chime or Beeps. |
 | NIGHT | **Screen** Normal, Dim or Off between the **From** and **Until** hours. |
-| TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand, Battery or Not set. |
+| TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand, Battery or Not set. **Clock chip** shows None, Not set or Running. |
 | DATE | **Day**, **Month** and **Year**. |
 | ZONE | **Automatic** or one of 52 cities, chosen with **-** and **+**. **Offset** and **Source** show what the clock is using. |
-| SYSTEM | **Version**. **Update** checks for a newer version. **Clock chip** shows None, Not set or Running. **Wi-Fi** starts setup after a second tap. |
+| SYSTEM | **Version**. **Update** checks for a newer version. **Wi-Fi** starts setup after a second tap. **Touch** starts touch calibration. |
 
 In 12-hour mode the tens place is empty before ten o'clock and there is no AM or PM on the clock face. The date format chosen here replaces the build default.
 
@@ -116,7 +116,7 @@ A DS3231 module on the four-pin connector that carries GPIO22 and GPIO27 lets th
 | SDA | GPIO27 |
 | SCL | GPIO22 |
 
-The pins are `CREW_RTC_SDA` and `CREW_RTC_SCL`. No setting is needed. The clock looks for the module at startup and **Clock chip** on the SYSTEM page shows what it found.
+The pins are `CREW_RTC_SDA` and `CREW_RTC_SCL`. No setting is needed. The clock looks for the module at startup and **Clock chip** on the TIME page shows what it found.
 
 - The module is set whenever the network sets the clock and whenever the time is changed on the menu. A module fitted to a clock with neither shows **Not set** until one of them happens.
 - At startup the clock takes the module's time and **Set by** shows Battery. The network takes over again when it answers.
@@ -161,7 +161,12 @@ export PLATFORMIO_CORE_DIR="$PWD/.pio-core"
 
 ## Touch calibration
 
-The touch controller reports raw values that differ between boards. `CREW_TOUCH_CALIBRATION` in `platformio.ini` holds the raw readings at the left, right, top and bottom edges, then whether the controller's two channels are exchanged. To measure a board, upload `crew_auto_calibrate`, press the four crosses it shows and read the `Calibrate target` lines at 115200 baud. The crosses sit 20 pixels in from each edge, so extend the readings outwards by 20 pixels to get the edge values.
+The touch controller reports raw values that differ between boards, so each clock can be calibrated by its owner. **Touch** on the SYSTEM page shows four crosses to press, one in each corner. Holding a finger anywhere on the screen for ten seconds starts the same thing, which works however far out the touch is. The result is stored on the clock, survives updates and replaces the value the firmware was built with.
+
+- Presses that do not agree with each other, such as a missed cross, are refused and asked for again, three times at most. Then the clock keeps what it had.
+- With no press for 30 seconds it gives up and changes nothing.
+
+The value built into the firmware is the starting point for a clock that was never calibrated. The touch controller reports raw values that differ between boards. `CREW_TOUCH_CALIBRATION` in `platformio.ini` holds the raw readings at the left, right, top and bottom edges, then whether the controller's two channels are exchanged. To measure a board, upload `crew_auto_calibrate`, press the four crosses it shows and read the `Calibrate target` lines at 115200 baud. The crosses sit 20 pixels in from each edge, so extend the readings outwards by 20 pixels to get the edge values.
 
 ## Display detection
 
@@ -241,7 +246,7 @@ Bench builds exercise this path against the installer files SegmentCrew publishe
 ## Not yet verified
 
 - An ILI9341 display. Detection falls back to it and uses the library's own sequence, but neither the picture nor the touch orientation has been checked on one.
-- Other units. The light limits and the touch calibration come from a single board.
+- Other units. The light limits and the built-in touch calibration come from a single board. Owners can calibrate touch themselves, but the light limits are fixed.
 - A real DS3231 module. See [Battery clock module](#battery-clock-module).
 - The hand-set clock's drift over days, and a real board that has never had a network. The bench build only ignores the one it has.
 - A half-lit room. Readings between the two light limits keep the current level.

@@ -25,6 +25,7 @@
 #endif
 #include "Menu.hpp"
 #include "Night.hpp"
+#include "TouchSetup.hpp"
 #include "KnownWifi.hpp"
 #include "Update.hpp"
 // Arduino would accept a freshly installed image as soon as it starts.
@@ -593,6 +594,7 @@ void setup() {
     applyLook();
     menu::preview=previewLook;
     touch::begin();
+    touchsetup::load();
     alarmclock::begin();
     menu::about=update::running=version;
     Serial.printf("Running from %s, updates %s\n",esp_ota_get_running_partition()->label,
@@ -656,6 +658,14 @@ void loop() {
         delay(3);
         return;
     }
+    // A finger held on the screen for ten seconds starts touch calibration,
+    // wherever the clock thinks the finger is.
+    if(!alarmclock::ringing && !starting && touch::heldFor(millis())>=touchsetup::holdMs) {
+        if(menu::open) menu::close(lcd);
+        touchsetup::run(lcd);
+        restoreClock();
+        return;
+    }
     // A ringing alarm takes the screen when it offers snooze. Otherwise the
     // next tap or BOOT press only stops it.
     static bool ringScreen=false;
@@ -688,6 +698,10 @@ void loop() {
         delay(3);
         return;
     case menu::JustClosed:
+        restoreClock();
+        break;
+    case menu::WantsTouch:
+        touchsetup::run(lcd);
         restoreClock();
         break;
     case menu::WantsUpdate:

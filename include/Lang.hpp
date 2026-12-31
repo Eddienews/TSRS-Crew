@@ -78,6 +78,11 @@ constexpr Entry table[]={
     {"Checking Wi-Fi zone","Buscando o fuso","Buscando la zona"},
     {"Time zone fallback","Fuso padrão","Zona estándar"},
     {"SNOOZE","SONECA","REPETIR"},{"STOP","PARAR","PARAR"},
+    // Touch calibration.
+    {"Touch","Tela tátil","Táctil"},{"Calibrate","Calibrar","Calibrar"},
+    {"Press the cross","Toque na cruz","Toca la cruz"},{"Release","Solte","Suelta"},
+    {"Try again","Tente de novo","Otra vez"},{"Touch calibrated","Toque calibrado","Táctil calibrado"},
+    {"Touch not changed","Nada foi alterado","Sin cambios"},
     // Updates.
     {"UPDATE","ATUALIZAR","ACTUALIZAR"},{"This clock has","Este relógio tem","Este reloj tiene"},
     {"Checking...","Verificando...","Buscando..."},
