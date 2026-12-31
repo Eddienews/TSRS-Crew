@@ -15,9 +15,9 @@ TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes
 | [Time zone](#time-zone) | With Wi-Fi the clock sets its time and finds its zone. A city can also be chosen on the menu. |
 | [Night backlight](#night-backlight) | Dims to 8% in a dark room using the on-board light sensor. |
 | [One image for both displays](#display-detection) | Reads the display controller at startup. |
-| [Updates over Wi-Fi](#updates-over-wi-fi) | Installs a newer, signed version from an HTTPS address, with rollback. |
+| [Updates over Wi-Fi](#updates-over-wi-fi) | Shows a mark when a newer version exists and installs it, signed, from an HTTPS address, with rollback. |
 
-The top row shows the seconds, the date, a bell while the alarm is set and a Wi-Fi symbol. The symbol pulses amber while joining, is green when connected and grey when offline.
+The top row shows the seconds, the date, a bell while the alarm is set and a Wi-Fi symbol, and a down arrow at the left edge while a newer version is waiting. The symbol pulses amber while joining, is green when connected and grey when offline.
 
 Everything here was developed and checked on one board. See [what has not been verified](#not-yet-verified) before relying on it.
 
@@ -178,7 +178,11 @@ The light sensor on GPIO34 barely reacts in a lit room. On the test board it rea
 
 ## Updates over Wi-Fi
 
-**Update** on the SYSTEM page looks for a newer version, shows it and installs it when asked. The clock checks only when asked.
+**Update** on the SYSTEM page looks for a newer version, shows it and installs it when asked.
+
+The clock also looks by itself: two minutes after it comes online, then once a day at a time that differs from clock to clock, and again after an hour if the look failed. When a newer, correctly signed version is there, a down arrow appears at the left of the top row and **Update** reads **Available**. Nothing is downloaded or installed until the owner asks. The update site therefore sees each clock's public address about once a day. There is no setting to switch this off.
+
+`crew_auto_old` is a bench build that claims version 0.0.1 and looks after twenty seconds, for seeing the arrow without publishing anything.
 
 The address is `server` in the `[product]` section of `platformio.ini`:
 

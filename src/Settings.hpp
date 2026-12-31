@@ -52,7 +52,7 @@ inline bool saveOffset(long offset) {
 inline void savedZone(char *name,size_t size) {
     Preferences prefs;
     name[0]=0;
-    if(prefs.begin("crew-set",false)) prefs.getString("zone",name,size);
+    if(prefs.begin("crew-set",false) && prefs.isKey("zone")) prefs.getString("zone",name,size);
 }
 inline bool saveZone(const char *name) {
     Preferences prefs;

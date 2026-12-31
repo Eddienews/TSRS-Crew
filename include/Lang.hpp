@@ -51,7 +51,7 @@ constexpr Entry table[]={
     {"Clock chip|Not set","Sem hora","Sin hora"},{"Running","Ativo","Activo"},
     {"Automatic","Automático","Automático"},{"Source|Not set","Sem fuso","Sin zona"},
     {"Default","Padrão","Estándar"},{"Checking","Buscando","Buscando"},
-    {"Chosen","Escolhido","Elegida"},{"Check","Verificar","Buscar"},
+    {"Chosen","Escolhido","Elegida"},{"Check","Verificar","Buscar"},{"Available","Disponível","Disponible"},
     {"Feb","Fev","Feb"},{"Apr","Abr","Abr"},{"May","Mai","May"},{"Aug","Ago","Ago"},
     {"Sep","Set","Sep"},{"Oct","Out","Oct"},{"Dec","Dez","Dic"},{"Jan","Jan","Ene"},
     // Cities on the ZONE page that have their own name in the language.

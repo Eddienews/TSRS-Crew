@@ -689,6 +689,39 @@ void touchCalibration() {
     TEST_ASSERT_FALSE(menu::stepper(menu::TouchSetup));
 }
 
+void updateWatch() {
+    using namespace updatemodel;
+    Watch watch;
+    // Nothing until the clock is online with the time, then a short wait.
+    TEST_ASSERT_FALSE(watch.due(5000,false));
+    TEST_ASSERT_FALSE(watch.due(60000,true));
+    TEST_ASSERT_FALSE(watch.due(60000+firstMs-1,true));
+    TEST_ASSERT_TRUE(watch.due(60000+firstMs,true));
+    TEST_ASSERT_FALSE(watch.due(60000+firstMs,false)); // Offline again: wait.
+    // After a look that worked, a day and up to an hour more.
+    const uint32_t looked=60000+firstMs;
+    watch.done(looked,true,123456789u);
+    TEST_ASSERT_FALSE(watch.due(looked+dayMs-1,true));
+    TEST_ASSERT_TRUE(watch.due(looked+dayMs+spreadMs,true));
+    watch.done(looked,true,0);
+    TEST_ASSERT_TRUE(watch.due(looked+dayMs,true));
+    // After one that failed, an hour.
+    watch.done(looked,false,987654321u);
+    TEST_ASSERT_FALSE(watch.due(looked+retryMs-1,true));
+    TEST_ASSERT_TRUE(watch.due(looked+retryMs,true));
+    // The millisecond counter wraps after 49 days.
+    watch.done(0xffffff00u,false,0);
+    TEST_ASSERT_FALSE(watch.due(0xffffff10u,true));
+    TEST_ASSERT_TRUE(watch.due(retryMs-0x100u,true));
+    // The menu says so.
+    menu::Settings s;
+    menu::updateWaiting=false;
+    TEST_ASSERT_EQUAL_STRING("Check",menu::value(s,menu::Update));
+    menu::updateWaiting=true;
+    TEST_ASSERT_EQUAL_STRING("Available",menu::value(s,menu::Update));
+    menu::updateWaiting=false;
+}
+
 void lookupRetries() {
     zones::Lookup job;
     TEST_ASSERT_FALSE(job.start(0));
@@ -1314,6 +1347,7 @@ int main() {
     RUN_TEST(zoneMenu);
     RUN_TEST(nightMode);
     RUN_TEST(languages);
+    RUN_TEST(updateWatch);
     RUN_TEST(touchCalibration);
     RUN_TEST(alarmDaysAndSnooze);
     RUN_TEST(outlinedClock);

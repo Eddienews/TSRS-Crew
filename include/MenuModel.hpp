@@ -66,6 +66,7 @@ constexpr Target layout[pages][rows]={{Language,Hours,Date,Light},{Theme,Crew,No
                                       {Version,Update,Wifi,TouchSetup}};
 constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","RING","NIGHT","TIME","DATE","ZONE","SYSTEM"};
 static const char *about=""; // Firmware version text, set at startup.
+static bool updateWaiting=false; // A newer version is known to be there.
 
 // What the TIME and DATE pages show. The network sets the clock while it is
 // connected, so the rows are locked then.
@@ -217,7 +218,7 @@ inline const char *value(const Settings &s,Target target) {
     if(target==AlarmOn) return s.alarmOn ? "On" : "Off";
     if(target==AlarmTest) return "Play";
     if(target==Version) return about;
-    if(target==Update) return "Check";
+    if(target==Update) return updateWaiting ? "Available" : "Check";
     return target==Hours ? hours[s.twelveHour] : target==Date ? dates[s.date] :
            target==Light ? lights[s.light] : target==Theme ? themes::palettes[s.theme].name :
            target==Crew ? themes::outfits[s.crew].name : "Set up";

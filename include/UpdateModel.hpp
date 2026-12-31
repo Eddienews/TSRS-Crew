@@ -116,4 +116,30 @@ inline bool resolve(const char *manifest,const char *path,char *out,size_t size)
     strcpy(out+base,path);
     return true;
 }
+
+// When to look quietly for a newer version: a little after the clock first
+// comes online, then once a day, at a time that differs from clock to clock
+// so that they do not all ask together. A look that failed is tried again
+// in an hour.
+#ifndef CREW_UPDATE_WATCH_FIRST_MS
+#define CREW_UPDATE_WATCH_FIRST_MS 120000u
+#endif
+constexpr uint32_t firstMs=CREW_UPDATE_WATCH_FIRST_MS, dayMs=24u*60u*60u*1000u,
+                   spreadMs=60u*60u*1000u, retryMs=60u*60u*1000u;
+struct Watch {
+    bool started=false;
+    uint32_t at=0;
+    bool due(uint32_t now,bool ready) {
+        if(!ready) return false;
+        if(!started) {
+            started=true;
+            at=now+firstMs;
+            return false;
+        }
+        return int32_t(now-at)>=0;
+    }
+    void done(uint32_t now,bool ok,uint32_t random) {
+        at=now+(ok ? dayMs+random%spreadMs : retryMs);
+    }
+};
 }

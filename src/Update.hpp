@@ -12,6 +12,8 @@
 #include "Touch.hpp"
 #include "Text.hpp"
 #include "UpdateModel.hpp"
+#include <memory>
+#include <new>
 
 // Updates over Wi-Fi. The clock reads the same manifest the browser
 // installer uses, downloads the application image into the idle slot, checks
@@ -83,10 +85,20 @@ inline esp_err_t collect(esp_http_client_event_t *event) {
     return ESP_OK;
 }
 
+// What the manifest offers this chip.
+struct Offer {
+    char version[24]={}, url[256]={};
+    uint8_t sum[32]={};
+    bool found=false;
+};
+
 // Looks for a newer application image for this chip in the manifest.
-inline void check() {
-    static Body body;
-    body=Body{};
+// Returns what went wrong, or nullptr. Holds nothing shared, so the quiet
+// daily look and the update screen can both be at it.
+inline const char *look(Offer &offer) {
+    std::unique_ptr<Body> held(new(std::nothrow) Body);
+    if(!held) return "Out of memory";
+    Body &body=*held;
     esp_http_client_config_t cfg={};
     cfg.url=source;
     cfg.timeout_ms=8000;
@@ -94,13 +106,13 @@ inline void check() {
     cfg.event_handler=collect;
     cfg.user_data=&body;
     auto client=esp_http_client_init(&cfg);
-    if(!client) return fail("Out of memory");
+    if(!client) return "Out of memory";
     bool ok=esp_http_client_perform(client)==ESP_OK &&
             esp_http_client_get_status_code(client)==200 && !body.overflow;
     esp_http_client_cleanup(client);
-    if(!ok) return fail("Server unreachable");
+    if(!ok) return "Server unreachable";
     auto root=cJSON_ParseWithOpts(body.bytes,nullptr,true);
-    if(!root) return fail("Bad update list");
+    if(!root) return "Bad update list";
     const char *version=nullptr, *path=nullptr, *sum=nullptr, *mark=nullptr;
     auto item=cJSON_GetObjectItemCaseSensitive(root,"version");
     if(cJSON_IsString(item)) version=item->valuestring;
@@ -128,22 +140,38 @@ inline void check() {
     if(!mark) mark=CREW_UPDATE_PIN_SIG;
 #endif
     const char *why=nullptr;
-    bool found=false;
     if(!version || !path) why="Bad update list";
-    else if(!updatemodel::newer(version,running)) found=false;
-    else if(!updatemodel::digest(sum,expected)) why="No checksum";
+    else if(!updatemodel::newer(version,running)) offer.found=false;
+    else if(!updatemodel::digest(sum,offer.sum)) why="No checksum";
     else if(updatekey::size && !mark) why="Not signed";
-    else if(updatekey::size && !signedBy(version,expected,mark)) why="Bad signature";
-    else if(!updatemodel::resolve(source,path,imageUrl,sizeof(imageUrl)) ||
-            !updatemodel::allowed(imageUrl,plainOk)) why="Bad download link";
+    else if(updatekey::size && !signedBy(version,offer.sum,mark)) why="Bad signature";
+    else if(!updatemodel::resolve(source,path,offer.url,sizeof(offer.url)) ||
+            !updatemodel::allowed(offer.url,plainOk)) why="Bad download link";
     else {
-        snprintf(offered,sizeof(offered),"%.23s",version);
-        found=true;
+        snprintf(offer.version,sizeof(offer.version),"%.23s",version);
+        offer.found=true;
     }
     Serial.printf("Update check: running %s, offered %s\n",running,version?version:"?");
     cJSON_Delete(root);
-    if(why) fail(why);
-    else phase=found ? Offered : Current;
+    return why;
+}
+
+// A newer version is known to be there. Shown on the clock face and the menu.
+static std::atomic<bool> waiting{false};
+
+// The update screen's check.
+inline void check() {
+    static Offer offer;
+    offer=Offer{};
+    const char *why=look(offer);
+    if(why) return fail(why);
+    waiting=offer.found;
+    if(offer.found) {
+        memcpy(offered,offer.version,sizeof(offered));
+        memcpy(imageUrl,offer.url,sizeof(imageUrl));
+        memcpy(expected,offer.sum,sizeof(expected));
+    }
+    phase=offer.found ? Offered : Current;
 }
 
 inline void install() {
@@ -223,6 +251,39 @@ inline bool run(void (*job)()) {
         reinterpret_cast<void (*)()>(arg)();
         vTaskDelete(nullptr);
     },"update",12288,reinterpret_cast<void *>(job),1,nullptr)==pdPASS;
+}
+
+// The quiet look: about once a day the clock asks whether a newer version
+// exists, and shows a mark if so. It installs nothing.
+static updatemodel::Watch watching;
+static std::atomic<bool> peeking{false}, peeked{false}, peekOk{false};
+
+inline void peek() {
+    static Offer offer;
+    offer=Offer{};
+    const char *why=look(offer);
+    if(why) Serial.printf("Update look failed: %s\n",why);
+    else {
+        waiting=offer.found;
+        Serial.printf("Update look: %s\n",offer.found ? offer.version : "nothing newer");
+    }
+    peekOk=!why;
+    peeked=true;
+}
+
+// Call from the main loop. ready: online, with the time, and the screen idle.
+inline void watch(uint32_t now,bool ready) {
+    if(!source || !updatemodel::allowed(source,plainOk)) return;
+    if(peeked.exchange(false)) {
+        peeking=false;
+        watching.done(now,peekOk.load(),esp_random());
+    }
+    if(peeking.load() || !watching.due(now,ready)) return;
+    peeking=true;
+    if(!run(peek)) {
+        peeking=false;
+        watching.done(now,false,0);
+    }
 }
 
 // A new image starts on probation. Call with true once the clock has joined

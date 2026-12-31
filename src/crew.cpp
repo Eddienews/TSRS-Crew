@@ -124,8 +124,18 @@ void bell(Canvas &out) {
     for(int row=0;row<10;++row) for(int col=0;col<9;++col)
         if(rows[row] & (0x100>>col)) out.fillRect(139+2*col,12+2*row,2,2,look->edge);
 }
+
+// A down arrow at the left edge while a newer version is waiting.
+template<class Canvas>
+void updateMark(Canvas &out) {
+    if(!update::waiting.load()) return;
+    static const uint16_t rows[]={0x038,0x038,0x038,0x1ff,0x0fe,0x07c,0x038,0x010,0x000,0x1ff};
+    for(int row=0;row<10;++row) for(int col=0;col<9;++col)
+        if(rows[row] & (0x100>>col)) out.fillRect(2+2*col,12+2*row,2,2,look->good);
+}
 #else
 template<class Canvas> void bell(Canvas &) {}
+template<class Canvas> void updateMark(Canvas &) {}
 #endif
 
 // The large digits already give hours and minutes, so the product build
@@ -156,6 +166,7 @@ void header(const readout::Line &line) {
         field(strip,22,small(line));
         field(strip,162,line.date);
         bell(strip);
+        updateMark(strip);
         wifiIcon(strip,iconColor());
         strip.pushSprite(0,0);
     } else {
@@ -163,6 +174,7 @@ void header(const readout::Line &line) {
         field(lcd,22,small(line));
         field(lcd,162,line.date);
         bell(lcd);
+        updateMark(lcd);
         wifiIcon(lcd,iconColor());
     }
 }
@@ -638,6 +650,9 @@ void loop() {
     rtc::tick(millis());
     alarmclock::tick(millis());
     update::confirm(network::state==network::Connected && live::synced.load());
+    update::watch(millis(),network::state==network::Connected && live::synced.load() &&
+                           !starting && !update::active);
+    menu::updateWaiting=update::waiting.load();
 #ifdef CREW_UPDATE_TEST_AUTO
     // Bench only: open the update screen once time is set and accept any offer.
     static bool tried=false;
