@@ -46,6 +46,20 @@ inline bool saveOffset(long offset) {
     return prefs.begin("crew-set",false) && prefs.putLong("offset",offset)==sizeof(int32_t);
 }
 
+// The time zone picked on the menu, by its name in zones::table. Empty means
+// automatic. Kept by name so that the list can change between releases.
+inline void savedZone(char *name,size_t size) {
+    Preferences prefs;
+    name[0]=0;
+    if(prefs.begin("crew-set",false)) prefs.getString("zone",name,size);
+}
+inline bool saveZone(const char *name) {
+    Preferences prefs;
+    if(!prefs.begin("crew-set",false)) return false;
+    if(!name[0]) return !prefs.isKey("zone") || prefs.remove("zone");
+    return prefs.putString("zone",name)==strlen(name);
+}
+
 inline bool save() {
     Preferences prefs;
     return prefs.begin("crew-set",false) && prefs.putBytes("v3",&now,sizeof(now))==sizeof(now);

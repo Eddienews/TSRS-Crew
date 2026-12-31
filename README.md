@@ -10,7 +10,7 @@ TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes
 | [Alarm](#alarm) | One daily alarm on the speaker connector. |
 | [Use without Wi-Fi](#use-without-wi-fi) | Set the time and date on the screen. |
 | [Battery clock module](#battery-clock-module) | An optional DS3231 keeps the time through a power cut. |
-| [Automatic time zone](#time-zone) | With Wi-Fi the clock sets its time and finds its zone. |
+| [Time zone](#time-zone) | With Wi-Fi the clock sets its time and finds its zone. A city can also be chosen on the menu. |
 | [Night backlight](#night-backlight) | Dims to 8% in a dark room using the on-board light sensor. |
 | [One image for both displays](#display-detection) | Reads the display controller at startup. |
 | [Updates over Wi-Fi](#updates-over-wi-fi) | Installs a newer, signed version from an HTTPS address, with rollback. |
@@ -38,6 +38,7 @@ Tap the clock to open the menu. Tap a row to change it. The left button at the b
 | ALARM | **Alarm** on or off. **Hour** and **Minute** with minus and plus buttons. **Sound** plays a short test. |
 | TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand, Battery or Not set. |
 | DATE | **Day**, **Month** and **Year**. |
+| ZONE | **Automatic** or one of 52 cities, chosen with **-** and **+**. **Offset** and **From** show what the clock is using. |
 | ABOUT | **Version**. **Update** checks for a newer version. **Clock chip** shows None, Not set or Running. |
 
 In 12-hour mode the tens place is empty before ten o'clock and there is no AM or PM on the clock face. The date format chosen here replaces the build default.
@@ -103,7 +104,10 @@ This was written from the DS3231 data sheet and has run only on a board with no 
 
 With Wi-Fi the clock takes its time from [Google Public NTP](https://developers.google.com/time) when it connects and then about every three hours. It then asks [ipwho.is](https://ipwhois.io/documentation) over HTTPS which time zone its public address is in, and applies that zone's daylight saving rules from a table built into the firmware. The service sees the public IP address and nothing else about the clock.
 
-- A VPN or a mobile provider can place the clock in the wrong zone.
+The ZONE page of the menu replaces the lookup with a chosen city. The choice is stored on the clock, its daylight saving rules come from the same built-in table, and the clock no longer asks ipwho.is. **Automatic** returns to the lookup.
+
+- A VPN or a mobile provider can place the clock in the wrong zone. Choose the city on the ZONE page.
+- Changing the zone moves the time on a clock set by Wi-Fi or by its battery module. A clock set by hand keeps the time on its face.
 - Until the lookup answers, and if it fails, the clock uses America/New_York. It tries again after ten minutes.
 - The time service and the zone lookup are free services with no guarantee of availability. The clock keeps running on its own if either is unreachable.
 - To fix the zone, the time server or the default date format at build time, create `clock.local.json` beside `platformio.ini`. [clock.example.json](clock.example.json) shows the three settings. `timezone` is a POSIX TZ rule such as `BRT3` or `EST5EDT,M3.2.0,M11.1.0`.

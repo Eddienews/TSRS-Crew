@@ -32,18 +32,21 @@ inline bool same(const Settings &a,const Settings &b) {
 // Wifi, AlarmTest and Update are actions, not values: Wi-Fi setup, a short
 // burst of the alarm sound, and a check for newer firmware. Version only
 // shows what the clock is running. The Set targets change the clock itself
-// and TimeSource says where its time came from.
+// and TimeSource says where its time came from. ZonePick chooses the time
+// zone, and the two rows under it show what the clock is using.
 enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
                        AlarmOn, AlarmHour, AlarmMinute, AlarmTest,
                        SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource, ClockChip,
+                       ZonePick, ZoneOffset, ZoneSource,
                        Version, Update, More, Done };
-constexpr int titleHeight=40, rowHeight=40, rows=4, pages=6, timePage=3;
+constexpr int titleHeight=40, rowHeight=40, rows=4, pages=7, timePage=3, zonePage=5;
 constexpr Target layout[pages][rows]={{Hours,Date,Light,Wifi},{Theme,Crew,None,None},
                                       {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
                                       {SetHour,SetMinute,TimeSource,None},
                                       {SetDay,SetMonth,SetYear,None},
+                                      {ZonePick,ZoneOffset,ZoneSource,None},
                                       {Version,Update,ClockChip,None}};
-constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","TIME","DATE","ABOUT"};
+constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","TIME","DATE","ZONE","ABOUT"};
 static const char *about=""; // Firmware version text, set at startup.
 
 // What the TIME and DATE pages show. The network sets the clock while it is
@@ -56,12 +59,53 @@ static bool timeLocked=false;
 inline bool timeField(Target target) { return target>=SetHour && target<=SetYear; }
 inline timemodel::Field fieldOf(Target target) { return timemodel::Field(target-SetHour); }
 
-// These rows have a minus button, the value, then a plus button.
-inline bool stepper(Target target) {
-    return target==AlarmHour || target==AlarmMinute || (timeField(target) && !timeLocked);
+// Time zones the owner can pick, west to east. Automatic comes first and
+// asks the network. The second name is the one in zones::table.
+struct City { const char *label, *zone; };
+constexpr City cities[]={
+    {"Honolulu","Pacific/Honolulu"},{"Anchorage","America/Anchorage"},
+    {"Los Angeles","America/Los_Angeles"},{"Phoenix","America/Phoenix"},
+    {"Denver","America/Denver"},{"Mexico City","America/Mexico_City"},
+    {"Chicago","America/Chicago"},{"Bogota","America/Bogota"},{"Lima","America/Lima"},
+    {"New York","America/New_York"},{"Toronto","America/Toronto"},
+    {"Caracas","America/Caracas"},{"Manaus","America/Manaus"},{"Halifax","America/Halifax"},
+    {"Santiago","America/Santiago"},{"Sao Paulo","America/Sao_Paulo"},
+    {"Buenos Aires","America/Argentina/Buenos_Aires"},{"Azores","Atlantic/Azores"},
+    {"UTC","Etc/UTC"},{"London","Europe/London"},{"Lisbon","Europe/Lisbon"},
+    {"Lagos","Africa/Lagos"},{"Madrid","Europe/Madrid"},{"Paris","Europe/Paris"},
+    {"Berlin","Europe/Berlin"},{"Rome","Europe/Rome"},{"Johannesburg","Africa/Johannesburg"},
+    {"Cairo","Africa/Cairo"},{"Athens","Europe/Athens"},{"Kyiv","Europe/Kyiv"},
+    {"Jerusalem","Asia/Jerusalem"},{"Istanbul","Europe/Istanbul"},{"Moscow","Europe/Moscow"},
+    {"Riyadh","Asia/Riyadh"},{"Nairobi","Africa/Nairobi"},{"Tehran","Asia/Tehran"},
+    {"Dubai","Asia/Dubai"},{"Karachi","Asia/Karachi"},{"Kolkata","Asia/Kolkata"},
+    {"Dhaka","Asia/Dhaka"},{"Bangkok","Asia/Bangkok"},{"Jakarta","Asia/Jakarta"},
+    {"Shanghai","Asia/Shanghai"},{"Hong Kong","Asia/Hong_Kong"},{"Singapore","Asia/Singapore"},
+    {"Perth","Australia/Perth"},{"Tokyo","Asia/Tokyo"},{"Seoul","Asia/Seoul"},
+    {"Brisbane","Australia/Brisbane"},{"Adelaide","Australia/Adelaide"},
+    {"Sydney","Australia/Sydney"},{"Auckland","Pacific/Auckland"}};
+constexpr int cityCount=int(sizeof(cities)/sizeof(cities[0]));
+static int zoneChoice=0;        // 0 = Automatic, otherwise cities[zoneChoice-1].
+enum ZoneFrom : uint8_t { ZoneNone, ZoneDefault, ZoneChecking, ZoneWifi, ZoneChosen };
+static ZoneFrom zoneFrom=ZoneNone;
+static char zoneOffset[12]="--"; // Such as UTC-05:00, written by offsetText().
+
+// Local time minus UTC, as the ZONE page shows it.
+inline void offsetText(long seconds) {
+    const long minutes=(seconds<0 ? -seconds : seconds)/60;
+    snprintf(zoneOffset,sizeof(zoneOffset),"UTC%c%02ld:%02ld",seconds<0 ? '-' : '+',
+             minutes/60%100,minutes%60);
 }
-constexpr int minusX=170, valueX=236, plusX=298;
+
+// These rows have a minus button, the value, then a plus button. A wide row
+// has no label, so the buttons sit at the screen edges.
+inline bool wide(Target target) { return target==ZonePick; }
+inline bool stepper(Target target) {
+    return target==AlarmHour || target==AlarmMinute || wide(target) ||
+           (timeField(target) && !timeLocked);
+}
+constexpr int minusX=170, valueX=236, plusX=298, wideMinusX=34, widePlusX=286;
 inline int direction(int x) { return x>=valueX ? 1 : x>=140 ? -1 : 0; }
+inline int direction(Target target,int x) { return wide(target) ? (x<160 ? -1 : 1) : direction(x); }
 
 inline Target hit(int x,int y,int page) {
     if(x<0 || x>=320 || y<titleHeight || y>=240 || page<0 || page>=pages) return None;
@@ -81,6 +125,7 @@ inline void advance(Settings &s,Target target,int by=1) {
     if(target==AlarmOn) s.alarmOn=!s.alarmOn;
     else if(target==AlarmHour) s.alarmHour=uint8_t((s.alarmHour+24+by)%24);
     else if(target==AlarmMinute) s.alarmMinute=uint8_t((s.alarmMinute-s.alarmMinute%5+60+5*by)%60);
+    else if(target==ZonePick) zoneChoice=(zoneChoice+(cityCount+1)+by%(cityCount+1))%(cityCount+1);
     else if(target==Hours) s.twelveHour=(s.twelveHour+1)%2;
     else if(target==Date) s.date=(s.date+1)%3;
     else if(target==Light) s.light=(s.light+1)%3;
@@ -95,6 +140,7 @@ inline const char *label(Target target) {
            target==AlarmMinute ? "Minute" : target==AlarmTest ? "Sound" :
            target==SetHour ? "Hour" : target==SetMinute ? "Minute" : target==SetDay ? "Day" :
            target==SetMonth ? "Month" : target==SetYear ? "Year" : target==TimeSource ? "Set by" : target==ClockChip ? "Clock chip" :
+           target==ZonePick ? "" : target==ZoneOffset ? "Offset" : target==ZoneSource ? "From" :
            target==Version ? "Version" : "Update";
 }
 
@@ -108,7 +154,11 @@ inline const char *value(const Settings &s,Target target) {
                                        "Jul","Aug","Sep","Oct","Nov","Dec"};
     static const char *const sources[]={"Not set","Hand","Wi-Fi","Battery"};
     static const char *const chips[]={"None","Not set","Running"};
+    static const char *const froms[]={"Not set","Default","Checking","Wi-Fi","Chosen"};
     if(target==ClockChip) return chips[clockChip%3];
+    if(target==ZonePick) return zoneChoice>0 && zoneChoice<=cityCount ? cities[zoneChoice-1].label : "Automatic";
+    if(target==ZoneOffset) return zoneOffset;
+    if(target==ZoneSource) return froms[zoneFrom%5];
     if(target==AlarmHour || target==SetHour) {
         const int hour=target==SetHour ? wall.hour : s.alarmHour;
         if(s.twelveHour) snprintf(number,sizeof(number),"%d %s",hour%12 ? hour%12 : 12,

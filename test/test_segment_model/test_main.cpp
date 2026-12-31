@@ -331,6 +331,62 @@ void automaticOffsets() {
     TEST_ASSERT_EQUAL(-14400,zones::offset(*zones::find("America/New_York"),1772953200));
 }
 
+void zoneMenu() {
+    using namespace menu;
+    Settings s;
+    TEST_ASSERT_EQUAL_STRING("ZONE",titles[zonePage]);
+    TEST_ASSERT_EQUAL_STRING("ABOUT",titles[pages-1]);
+    TEST_ASSERT_EQUAL(ZonePick,hit(160,40,zonePage));
+    TEST_ASSERT_EQUAL(ZoneOffset,hit(160,80,zonePage));
+    TEST_ASSERT_EQUAL(ZoneSource,hit(160,120,zonePage));
+    TEST_ASSERT_TRUE(stepper(ZonePick));
+    TEST_ASSERT_FALSE(stepper(ZoneOffset));
+    // The whole row is the control: left half back, right half on.
+    TEST_ASSERT_EQUAL(-1,direction(ZonePick,wideMinusX));
+    TEST_ASSERT_EQUAL(-1,direction(ZonePick,159));
+    TEST_ASSERT_EQUAL(1,direction(ZonePick,160));
+    TEST_ASSERT_EQUAL(1,direction(ZonePick,widePlusX));
+    TEST_ASSERT_EQUAL(0,direction(AlarmHour,100));
+    // Automatic first, then every city, wrapping both ways.
+    zoneChoice=0;
+    TEST_ASSERT_EQUAL_STRING("Automatic",value(s,ZonePick));
+    advance(s,ZonePick,1);
+    TEST_ASSERT_EQUAL_STRING("Honolulu",value(s,ZonePick));
+    advance(s,ZonePick,-1);
+    advance(s,ZonePick,-1);
+    TEST_ASSERT_EQUAL(cityCount,zoneChoice);
+    TEST_ASSERT_EQUAL_STRING("Auckland",value(s,ZonePick));
+    advance(s,ZonePick,1);
+    TEST_ASSERT_EQUAL(0,zoneChoice);
+    // Every city is in the zone table, fits the row, and the list runs west
+    // to east (measured in January 2027).
+    int last=-24*3600;
+    for(const City &city : cities) {
+        const zones::Zone *zone=zones::find(city.zone);
+        TEST_ASSERT_NOT_NULL_MESSAGE(zone,city.zone);
+        TEST_ASSERT_TRUE_MESSAGE(strlen(city.label)<=14,city.label);
+        TEST_ASSERT_TRUE_MESSAGE(strlen(city.zone)<40,city.zone);
+        const int offset=zones::offset(*zone,1800000000);
+        TEST_ASSERT_TRUE_MESSAGE(offset>=last,city.label);
+        last=offset;
+    }
+    // Daylight saving comes from the table, with no network.
+    const zones::Zone *paris=zones::find("Europe/Paris");
+    TEST_ASSERT_EQUAL(3600,zones::offset(*paris,1800000000));  // January 2027
+    TEST_ASSERT_EQUAL(7200,zones::offset(*paris,1815000000));  // July 2027
+    offsetText(-18000);
+    TEST_ASSERT_EQUAL_STRING("UTC-05:00",value(s,ZoneOffset));
+    offsetText(20700);
+    TEST_ASSERT_EQUAL_STRING("UTC+05:45",value(s,ZoneOffset));
+    offsetText(0);
+    TEST_ASSERT_EQUAL_STRING("UTC+00:00",value(s,ZoneOffset));
+    zoneFrom=ZoneChosen;
+    TEST_ASSERT_EQUAL_STRING("Chosen",value(s,ZoneSource));
+    zoneFrom=ZoneWifi;
+    TEST_ASSERT_EQUAL_STRING("Wi-Fi",value(s,ZoneSource));
+    zoneChoice=0;
+}
+
 void lookupRetries() {
     zones::Lookup job;
     TEST_ASSERT_FALSE(job.start(0));
@@ -952,6 +1008,7 @@ int main() {
     RUN_TEST(twelveHour);
     RUN_TEST(automaticOffsets);
     RUN_TEST(lookupRetries);
+    RUN_TEST(zoneMenu);
     RUN_TEST(outlinedClock);
     RUN_TEST(headerFormat);
     RUN_TEST(staggeredExits);

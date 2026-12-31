@@ -31,11 +31,59 @@ static long shownKey=-1;
 static Target repeating=None;
 static int repeatBy=0;
 static uint32_t repeatAt=0;
+static int zoneBefore=0;
 
 inline timemodel::Wall wallAt(int64_t utc) {
     tm local{};
     autozone::localTime(time_t(utc),local);
     return timemodel::of(local);
+}
+
+// The saved time zone choice. Call before anything reads the local time.
+inline void loadZone() {
+    char name[40];
+    settings::savedZone(name,sizeof(name));
+    zoneChoice=0;
+    for(int i=0;i<cityCount && name[0];++i) if(!strcmp(name,cities[i].zone)) zoneChoice=i+1;
+    autozone::chosen=zoneChoice ? zones::find(cities[zoneChoice-1].zone) : nullptr;
+    if(!autozone::chosen) zoneChoice=0;
+    Serial.printf("Zone choice %s\n",zoneChoice ? cities[zoneChoice-1].zone : "automatic");
+}
+
+// What the ZONE page shows under the choice.
+inline void readZone() {
+    zoneFrom=autozone::chosen ? ZoneChosen : clockcfg::timezone ? ZoneDefault :
+             autozone::active ? ZoneWifi :
+             network::state==network::Connected && !autozone::lookup.complete ? ZoneChecking :
+             getenv("TZ") ? ZoneDefault : ZoneNone;
+    if(live::synced.load()) offsetText(rtc::localOffset(time(nullptr)));
+    else snprintf(zoneOffset,sizeof(zoneOffset),"--");
+}
+
+// Follows zoneChoice. A clock set by hand keeps the time on its face: the
+// owner set what the wall says, so the zone must not move it. A clock set by
+// the network or its battery module holds true UTC and moves to the new zone.
+inline void applyZone() {
+    const zones::Zone *next=zoneChoice ? zones::find(cities[zoneChoice-1].zone) : nullptr;
+    const bool keepFace=live::synced.load() && live::manual.load() && !rtc::carried;
+    const timemodel::Wall face=wallAt(time(nullptr));
+    autozone::choose(next);
+    if(keepFace) {
+        timeval tv{time_t(timemodel::utc(face,wallAt)),0};
+        settimeofday(&tv,nullptr);
+        fallback=face;
+        clockTouched=true;
+        rtc::set();
+    }
+    readZone();
+}
+
+inline void storeZone() {
+    if(zoneChoice==zoneBefore) return;
+    const char *name=zoneChoice ? cities[zoneChoice-1].zone : "";
+    Serial.printf("Zone choice %s %s\n",zoneChoice ? name : "automatic",
+                  settings::saveZone(name) ? "saved" : "not saved");
+    zoneBefore=zoneChoice;
 }
 
 inline void loadClock() {
@@ -89,15 +137,17 @@ inline void keepClock(uint32_t now) {
 
 inline void drawValue(TFT_eSPI &lcd,Target target) {
     int y=titleHeight+rowHeight*rowOf(target);
-    lcd.fillRect(150,y+4,170,rowHeight-8,paper);
+    const bool full=wide(target);
+    lcd.fillRect(full ? 0 : 150,y+4,full ? 320 : 170,rowHeight-8,paper);
     lcd.setTextSize(2);
     lcd.setTextColor(accent,paper);
     if(stepper(target)) {
+        const int minus=full ? wideMinusX : minusX, plus=full ? widePlusX : plusX;
         lcd.setTextDatum(MC_DATUM);
-        lcd.drawString(value(settings::now,target),valueX,y+rowHeight/2);
-        for(int x : {minusX,plusX}) {
+        lcd.drawString(value(settings::now,target),full ? 160 : valueX,y+rowHeight/2);
+        for(int x : {minus,plus}) {
             lcd.drawRoundRect(x-18,y+5,36,rowHeight-10,6,accent);
-            lcd.drawString(x==minusX ? "-" : "+",x,y+rowHeight/2);
+            lcd.drawString(x==minus ? "-" : "+",x,y+rowHeight/2);
         }
         return;
     }
@@ -111,6 +161,7 @@ inline void drawRows(TFT_eSPI &lcd) {
 
 inline void draw(TFT_eSPI &lcd) {
     readClock();
+    readZone();
     shownKey=clockKey();
     lcd.fillScreen(paper);
     lcd.setTextSize(2);
@@ -125,7 +176,7 @@ inline void draw(TFT_eSPI &lcd) {
         lcd.setTextSize(2);
         lcd.setTextDatum(ML_DATUM);
         lcd.setTextColor(TFT_WHITE,paper);
-        lcd.drawString(label(target),16,y+rowHeight/2);
+        if(!wide(target)) lcd.drawString(label(target),16,y+rowHeight/2);
         drawValue(lcd,target);
     }
     if(page==1 && preview) {
@@ -150,6 +201,7 @@ inline State close(TFT_eSPI &lcd) {
     repeating=None;
     if(clockTouched) storeClock(millis());
     lcd.setTextDatum(TL_DATUM);
+    storeZone();
     if(!same(before,settings::now))
         Serial.printf("Settings %s hours=%s date=%s light=%s theme=%s crew=%s alarm=%s %02d:%02d\n",
                       settings::save()?"saved":"not saved",value(settings::now,Hours),
@@ -168,6 +220,7 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
         page=live::synced.load() ? 0 : timePage; // A clock without the time asks for it first.
         touched=now;
         before=settings::now;
+        zoneBefore=zoneChoice;
         draw(lcd);
         return Open;
     }
@@ -182,7 +235,10 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
                 drawRows(lcd);
             } else {
                 advance(settings::now,repeating,repeatBy);
-                drawValue(lcd,repeating);
+                if(repeating==ZonePick) {
+                    applyZone();
+                    drawRows(lcd);
+                } else drawValue(lcd,repeating);
             }
             return Open;
         }
@@ -206,6 +262,7 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
     }
     if(target==Wifi && armed) {
         if(!same(before,settings::now)) settings::save();
+        storeZone();
         if(portal::request()) ESP.restart();
         Serial.println("Portal request failed");
     }
@@ -216,7 +273,7 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
         draw(lcd);
     } else {
         if((disarm || armed) && page==0) drawValue(lcd,Wifi);
-        const int by=stepper(target) ? direction(tap.at.x) : 1;
+        const int by=stepper(target) ? direction(target,tap.at.x) : 1;
         if(stepper(target) && by) {
             repeating=target;
             repeatBy=by;
@@ -229,9 +286,13 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
                 shownKey=clockKey();
                 drawRows(lcd);
             }
-        } else if(target!=None && target!=Wifi && target!=Version && target!=TimeSource && target!=ClockChip && by) {
+        } else if(target!=None && target!=Wifi && target!=Version && target!=TimeSource && target!=ClockChip &&
+                  target!=ZoneOffset && target!=ZoneSource && by) {
             advance(settings::now,target,by);
-            drawValue(lcd,target);
+            if(target==ZonePick) {
+                applyZone();
+                drawRows(lcd);
+            } else drawValue(lcd,target);
             if((target==Theme || target==Crew) && preview) preview(lcd);
         }
     }

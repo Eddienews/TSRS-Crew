@@ -11,8 +11,22 @@ namespace autozone {
 static const zones::Zone *active=nullptr;
 static zones::Lookup lookup;
 static bool changed=false;
+// Picked on the menu. It wins over the network's answer, and the network is
+// not asked while it is set.
+static const zones::Zone *chosen=nullptr;
+static bool rechosen=false;
+
+inline const zones::Zone *current() { return chosen ? chosen : active; }
+inline bool settled() { return clockcfg::timezone || chosen || lookup.complete; }
+inline void choose(const zones::Zone *zone) {
+    if (zone==chosen) return;
+    chosen=zone;
+    rechosen=true;
+    if (!zone) lookup.connect(); // Back to automatic: ask again.
+}
 
 inline void localTime(time_t utc, tm &local) {
+    const zones::Zone *active=current();
     if (!active) {
         localtime_r(&utc,&local); // Manual POSIX TZ or the fallback zone
         return;
@@ -75,23 +89,24 @@ inline void worker(void *) {
 }
 
 inline void tick(bool online, bool connected, bool synced) {
-    changed=false;
+    changed=rechosen;
+    rechosen=false;
     if (clockcfg::timezone) return;
     if (connected) lookup.connect();
     if (ready.exchange(false)) {
         bool valid=lookup.finish(online && result);
         if (!lookup.stale && online) {
             const auto *next=valid ? result : nullptr;
-            changed=next!=active;
+            changed|=next!=active;
             active=next;
             if (active) Serial.printf("Zone detected via Wi-Fi %s\n",active->name);
             else Serial.printf("Zone lookup failed, using %s\n",scene::fallbackLog);
         }
     }
-    if (online && synced && lookup.start(millis())) {
+    if (!chosen && online && synced && lookup.start(millis())) {
         if (xTaskCreate(worker,"zone",8192,nullptr,1,nullptr)!=pdPASS) {
             lookup.finish(false);
-            changed=active!=nullptr;
+            changed|=active!=nullptr;
             active=nullptr;
             Serial.printf("Zone task unavailable, using %s\n",scene::fallbackLog);
         }

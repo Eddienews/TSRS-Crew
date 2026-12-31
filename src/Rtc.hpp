@@ -125,7 +125,7 @@ inline void tick(uint32_t now) {
         pending=true;
     }
     // Wait for the zone to be settled, not the stand-in used while it is looked up.
-    const bool settled=clockcfg::timezone || autozone::lookup.complete;
+    const bool settled=autozone::settled();
     if(now-checked>=1000 && seenSync && settled && !live::manual.load()) {
         checked=now;
         const long current=localOffset(time(nullptr));

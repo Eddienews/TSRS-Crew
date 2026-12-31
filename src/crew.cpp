@@ -305,7 +305,7 @@ bool splash() {
     if(elapsed>=splashMs) {
         starting=false;
         Serial.printf("Splash %s finished after %u ms, zone source %s\n",version,elapsed,
-                      clockcfg::timezone ? "JSON" : autozone::active ? "Wi-Fi" : scene::fallbackLog);
+                      autozone::chosen ? "menu" : clockcfg::timezone ? "JSON" : autozone::active ? "Wi-Fi" : scene::fallbackLog);
         lcd.fillScreen(look->paper);
         paint(scene::format(0,0),true,-crew::lead-1);
         header(readout::Line{});
@@ -317,10 +317,11 @@ bool splash() {
     const bool manual=clockcfg::timezone!=nullptr;
     const bool detected=autozone::active!=nullptr;
     const bool pending=online && !autozone::lookup.complete;
-    const char *source=manual ? "Time zone from JSON" :
+    const bool picked=autozone::chosen!=nullptr;
+    const char *source=picked ? "Time zone chosen" : manual ? "Time zone from JSON" :
                        detected ? "Time zone from Wi-Fi" :
                        pending ? "Checking Wi-Fi zone" : "Time zone fallback";
-    const char *zone=manual ? clockcfg::timezone : detected ? autozone::active->name :
+    const char *zone=picked ? autozone::chosen->name : manual ? clockcfg::timezone : detected ? autozone::active->name :
                      pending ? scene::fallbackPending : scene::fallbackName;
     const char *wifi=online ? "Wi-Fi connected" : network::state==network::Offline ?
                      "Wi-Fi offline" : "Wi-Fi connecting";
@@ -334,7 +335,7 @@ bool splash() {
     const char *rows[]={wifi,time,source,zone};
     const int y[]={101,128,165,190};
     const uint16_t colors[]={uint16_t(online?green:yellow),uint16_t(sync?green:yellow),
-                            uint16_t(manual||detected?green:yellow),TFT_WHITE};
+                            uint16_t(picked||manual||detected?green:yellow),TFT_WHITE};
     lcd.setTextDatum(MC_DATUM);
     for(int i=0;i<4;++i) {
         if(last[i]==rows[i]) continue;
@@ -550,6 +551,7 @@ void setup() {
 #endif
 #ifdef CREW_TOUCH_MENU
     settings::load();
+    menu::loadZone();
     menu::loadClock();
     rtc::begin();
     applyLook();
