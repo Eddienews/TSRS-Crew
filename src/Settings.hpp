@@ -13,14 +13,15 @@ inline void load() {
     Preferences prefs;
     if(!prefs.begin("crew-set",false)) return;
     // Each release appended fields. Fields a record lacks keep their defaults.
-    struct { const char *key; size_t size; } records[]={{"v6",sizeof(now)},{"v5",13},{"v4",11},{"v3",8},{"v2",5},{"v1",3}};
+    struct { const char *key; size_t size; } records[]={{"v7",sizeof(now)},{"v6",14},{"v5",13},{"v4",11},{"v3",8},{"v2",5},{"v1",3}};
     for(const auto &record : records) {
         menu::Settings saved=now;
         if(prefs.getBytesLength(record.key)!=record.size ||
            prefs.getBytes(record.key,&saved,record.size)!=record.size) continue;
         if(menu::valid(saved)) now=saved;
-        return;
+        break;
     }
+    lang::now=now.language;
 }
 
 // The last time set by hand, as timemodel::flat(). The board has no clock
@@ -62,6 +63,6 @@ inline bool saveZone(const char *name) {
 
 inline bool save() {
     Preferences prefs;
-    return prefs.begin("crew-set",false) && prefs.putBytes("v6",&now,sizeof(now))==sizeof(now);
+    return prefs.begin("crew-set",false) && prefs.putBytes("v7",&now,sizeof(now))==sizeof(now);
 }
 }

@@ -143,7 +143,7 @@ void askForTime() {
     lcd.setTextDatum(MC_DATUM);
     lcd.setTextSize(2);
     lcd.setTextColor(look->text,look->paper);
-    lcd.drawString("TAP TO SET THE TIME",150,21);
+    text::say(lcd,"TAP TO SET THE TIME",150,21);
     lcd.setTextDatum(TL_DATUM);
 #endif
 }
@@ -343,10 +343,16 @@ bool splash() {
         last[i]=rows[i];
         lcd.fillRect(0,y[i]-10,320,20,dark);
         lcd.setTextColor(colors[i],dark);
+#ifdef CREW_TOUCH_MENU
+        const char *words=lang::tr(rows[i]);
+        lcd.setTextSize(lang::length(words)>26 ? 1 : 2);
+        text::draw(lcd,words,160,y[i]);
+#else
         lcd.setTextSize(strlen(rows[i])>26 ? 1 : 2);
         char text[52];
         snprintf(text,sizeof(text),"%.51s",rows[i]);
         lcd.drawString(text,160,y[i]);
+#endif
     }
     lcd.setTextDatum(TL_DATUM);
     static int previous=0;
@@ -479,7 +485,7 @@ void ringing() {
     lcd.setTextDatum(MC_DATUM);
     lcd.setTextColor(TFT_WHITE,menu::paper);
     lcd.setTextSize(3);
-    lcd.drawString("ALARM",160,36);
+    text::say(lcd,"ALARM",160,36);
     lcd.setTextSize(5);
     lcd.setTextColor(menu::accent,menu::paper);
     char time[12];
@@ -489,13 +495,13 @@ void ringing() {
     lcd.drawString(time,160,92);
     lcd.setTextSize(3);
     lcd.drawRoundRect(10,140,145,90,8,menu::accent);
-    lcd.drawString("SNOOZE",82,175);
+    text::say(lcd,"SNOOZE",82,175);
     lcd.setTextSize(2);
     lcd.drawString(menu::value(settings::now,menu::AlarmSnooze),82,207);
     lcd.fillRoundRect(165,140,145,90,8,menu::accent);
     lcd.setTextSize(3);
     lcd.setTextColor(menu::button,menu::accent);
-    lcd.drawString("STOP",237,185);
+    text::say(lcd,"STOP",237,185);
     lcd.setTextDatum(TL_DATUM);
 }
 #endif
@@ -554,6 +560,7 @@ void setup() {
 #else
     const bool unconfigured=!phone::profiles.count && !known::count;
 #endif
+    settings::load(); // The setup screen speaks the chosen language.
     const bool asked=portal::requested();
     if(asked || (unconfigured && !portal::offline())) {
 #ifndef CREW_NO_BLE

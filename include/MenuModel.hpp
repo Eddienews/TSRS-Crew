@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "Themes.hpp"
+#include "Lang.hpp"
 #include "TimeModel.hpp"
 
 // Settings menu layout and touch mapping, free of Arduino calls for host tests.
@@ -21,20 +22,22 @@ struct Settings {
     uint8_t alarmDays=0;  // 0 = every day, 1 = Monday to Friday, 2 = Saturday and Sunday
     uint8_t alarmSnooze=1; // 0 = no snooze, 1 = five minutes, 2 = ten minutes
     uint8_t alarmTone=0;  // 0 = a soft chime that grows louder, 1 = fast beeps
+    uint8_t language=0;   // lang::Language
 };
 inline bool valid(const Settings &s) {
     return s.twelveHour<2 && s.date<3 && s.light<3 &&
            s.theme<themes::paletteCount && s.crew<themes::outfitCount &&
            s.alarmOn<2 && s.alarmHour<24 && s.alarmMinute<60 &&
            s.night<3 && s.nightFrom<24 && s.nightUntil<24 && s.alarmDays<3 && s.alarmSnooze<3 &&
-           s.alarmTone<2;
+           s.alarmTone<2 && s.language<lang::count;
 }
 inline bool same(const Settings &a,const Settings &b) {
     return a.twelveHour==b.twelveHour && a.date==b.date && a.light==b.light &&
            a.theme==b.theme && a.crew==b.crew && a.alarmOn==b.alarmOn &&
            a.alarmHour==b.alarmHour && a.alarmMinute==b.alarmMinute &&
            a.night==b.night && a.nightFrom==b.nightFrom && a.nightUntil==b.nightUntil &&
-           a.alarmDays==b.alarmDays && a.alarmSnooze==b.alarmSnooze && a.alarmTone==b.alarmTone;
+           a.alarmDays==b.alarmDays && a.alarmSnooze==b.alarmSnooze && a.alarmTone==b.alarmTone &&
+           a.language==b.language;
 }
 
 // A 40-pixel title, four 40-pixel rows and a 40-pixel bar holding More and
@@ -49,18 +52,18 @@ enum Target : int8_t { None=-1, Hours, Date, Light, Wifi, Theme, Crew,
                        AlarmOn, AlarmHour, AlarmMinute, AlarmTest,
                        SetHour, SetMinute, SetDay, SetMonth, SetYear, TimeSource, ClockChip,
                        ZonePick, ZoneOffset, ZoneSource, NightMode, NightFrom, NightUntil,
-                       AlarmDays, AlarmSnooze, AlarmTone,
+                       AlarmDays, AlarmSnooze, AlarmTone, Language,
                        Version, Update, More, Done };
 constexpr int titleHeight=40, rowHeight=40, rows=4, pages=9, ringPage=3, nightPage=4, timePage=5, zonePage=7;
-constexpr Target layout[pages][rows]={{Hours,Date,Light,Wifi},{Theme,Crew,None,None},
+constexpr Target layout[pages][rows]={{Language,Hours,Date,Light},{Theme,Crew,None,None},
                                       {AlarmOn,AlarmHour,AlarmMinute,AlarmTest},
                                       {AlarmDays,AlarmSnooze,AlarmTone,None},
                                       {NightMode,NightFrom,NightUntil,None},
                                       {SetHour,SetMinute,TimeSource,None},
                                       {SetDay,SetMonth,SetYear,None},
                                       {ZonePick,ZoneOffset,ZoneSource,None},
-                                      {Version,Update,ClockChip,None}};
-constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","RING","NIGHT","TIME","DATE","ZONE","ABOUT"};
+                                      {Version,Update,ClockChip,Wifi}};
+constexpr const char *titles[pages]={"SETTINGS","LOOK","ALARM","RING","NIGHT","TIME","DATE","ZONE","SYSTEM"};
 static const char *about=""; // Firmware version text, set at startup.
 
 // What the TIME and DATE pages show. The network sets the clock while it is
@@ -147,6 +150,7 @@ inline void advance(Settings &s,Target target,int by=1) {
     else if(target==NightFrom) s.nightFrom=uint8_t((s.nightFrom+24+by)%24);
     else if(target==NightUntil) s.nightUntil=uint8_t((s.nightUntil+24+by)%24);
     else if(target==ZonePick) zoneChoice=(zoneChoice+(cityCount+1)+by%(cityCount+1))%(cityCount+1);
+    else if(target==Language) s.language=(s.language+1)%lang::count;
     else if(target==Hours) s.twelveHour=(s.twelveHour+1)%2;
     else if(target==Date) s.date=(s.date+1)%3;
     else if(target==Light) s.light=(s.light+1)%3;
@@ -163,7 +167,7 @@ inline const char *label(Target target) {
            target==SetMonth ? "Month" : target==SetYear ? "Year" : target==TimeSource ? "Set by" : target==ClockChip ? "Clock chip" :
            target==AlarmDays ? "Days" : target==AlarmSnooze ? "Snooze" : target==AlarmTone ? "Tone" :
            target==NightMode ? "Screen" : target==NightFrom ? "From" : target==NightUntil ? "Until" :
-           target==ZonePick ? "" : target==ZoneOffset ? "Offset" : target==ZoneSource ? "From" :
+           target==ZonePick ? "" : target==ZoneOffset ? "Offset" : target==ZoneSource ? "Source" : target==Language ? "Language" :
            target==Version ? "Version" : "Update";
 }
 
@@ -185,6 +189,7 @@ inline const char *value(const Settings &s,Target target) {
     static const char *const nights[]={"Normal","Dim","Off"};
     static const char *const days[]={"Every day","Mon-Fri","Sat-Sun"};
     static const char *const snoozes[]={"Off","5 min","10 min"};
+    if(target==Language) return lang::names[s.language%lang::count];
     if(target==AlarmDays) return days[s.alarmDays%3];
     if(target==AlarmSnooze) return snoozes[s.alarmSnooze%3];
     if(target==AlarmTone) return s.alarmTone ? "Beeps" : "Chime";

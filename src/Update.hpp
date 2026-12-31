@@ -10,6 +10,7 @@
 #include "UpdateKey.hpp"
 #include "AutoZone.hpp"
 #include "Touch.hpp"
+#include "Text.hpp"
 #include "UpdateModel.hpp"
 
 // Updates over Wi-Fi. The clock reads the same manifest the browser
@@ -243,10 +244,10 @@ inline void message(TFT_eSPI &lcd,const char *text,uint16_t color,const char *de
     lcd.setTextDatum(MC_DATUM);
     lcd.setTextSize(2);
     lcd.setTextColor(color,paper);
-    lcd.drawString(text,160,100);
+    text::say(lcd,text,160,100);
     lcd.setTextSize(1);
     lcd.setTextColor(TFT_WHITE,paper);
-    lcd.drawString(detail,160,124);
+    text::say(lcd,detail,160,124);
 }
 
 inline void begin(TFT_eSPI &lcd,bool online) {
@@ -256,12 +257,12 @@ inline void begin(TFT_eSPI &lcd,bool online) {
     lcd.setTextDatum(MC_DATUM);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_WHITE,paper);
-    lcd.drawString("UPDATE",160,20);
+    text::say(lcd,"UPDATE",160,20);
     lcd.drawFastHLine(0,39,320,rule);
-    char line[40];
-    snprintf(line,sizeof(line),"This clock has %.20s",running);
+    char line[48];
+    snprintf(line,sizeof(line),"%s %.20s",lang::tr("This clock has"),running);
     lcd.setTextSize(1);
-    lcd.drawString(line,160,58);
+    text::draw(lcd,line,160,58);
     if(!source) fail("No update server set");
     else if(!updatemodel::allowed(source,plainOk)) fail("Bad server address");
     else if(!online) fail("No Wi-Fi");
@@ -282,25 +283,25 @@ inline bool tick(TFT_eSPI &lcd,uint32_t now) {
         drawn=p;
         since=now;
         bar=-1;
-        char text[40];
+        char text[48];
         if(p==Checking) message(lcd,"Checking...",TFT_WHITE);
         else if(p==Current) message(lcd,"Up to date",accent,"Tap to go back");
         else if(p==Problem) message(lcd,"Could not update",warn,problem);
         else if(p==Installed) message(lcd,"Done. Restarting",accent);
         else if(p==Installing) {
-            snprintf(text,sizeof(text),"Installing %.20s",offered);
+            snprintf(text,sizeof(text),"%s %.20s",lang::tr("Installing"),offered);
             message(lcd,text,TFT_WHITE,"Keep the clock plugged in");
             lcd.drawRect(40,150,240,16,rule);
         } else if(p==Offered) {
-            snprintf(text,sizeof(text),"%.20s is ready",offered);
+            snprintf(text,sizeof(text),"%.20s %s",offered,lang::tr("is ready"));
             message(lcd,text,accent,"Takes about two minutes");
             lcd.setTextSize(2);
             lcd.fillRoundRect(20,196,130,36,6,accent);
             lcd.setTextColor(button,accent);
-            lcd.drawString("INSTALL",85,214);
+            text::say(lcd,"INSTALL",85,214);
             lcd.drawRoundRect(170,196,130,36,6,accent);
             lcd.setTextColor(accent,paper);
-            lcd.drawString("LATER",235,214);
+            text::say(lcd,"LATER",235,214);
         }
     }
     if(p==Installing) {

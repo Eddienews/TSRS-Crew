@@ -336,7 +336,7 @@ void zoneMenu() {
     using namespace menu;
     Settings s;
     TEST_ASSERT_EQUAL_STRING("ZONE",titles[zonePage]);
-    TEST_ASSERT_EQUAL_STRING("ABOUT",titles[pages-1]);
+    TEST_ASSERT_EQUAL_STRING("SYSTEM",titles[pages-1]);
     TEST_ASSERT_EQUAL(ZonePick,hit(160,40,zonePage));
     TEST_ASSERT_EQUAL(ZoneOffset,hit(160,80,zonePage));
     TEST_ASSERT_EQUAL(ZoneSource,hit(160,120,zonePage));
@@ -531,6 +531,119 @@ void alarmDaysAndSnooze() {
     TEST_ASSERT_EQUAL(100,chimeLevel(ringMs));
 }
 
+void languages() {
+    using namespace menu;
+    Settings s;
+    // English is the default and passes every text through.
+    lang::now=lang::English;
+    TEST_ASSERT_EQUAL_STRING("Hours",lang::tr("Hours"));
+    TEST_ASSERT_EQUAL_STRING("Off",lang::tr("Screen","Off"));
+    TEST_ASSERT_EQUAL_STRING("English",value(s,Language));
+    advance(s,Language);
+    TEST_ASSERT_EQUAL_STRING("Portugu\xc3\xaas",value(s,Language));
+    advance(s,Language);
+    TEST_ASSERT_EQUAL_STRING("Espa\xc3\xb1ol",value(s,Language));
+    TEST_ASSERT_TRUE(valid(s));
+    advance(s,Language);
+    TEST_ASSERT_EQUAL(0,s.language);
+    s.language=lang::count;
+    TEST_ASSERT_FALSE(valid(s));
+    s.language=0;
+    TEST_ASSERT_EQUAL(14,offsetof(Settings,language));
+
+    lang::now=lang::Portuguese;
+    TEST_ASSERT_EQUAL_STRING("Formato",lang::tr("Hours"));
+    TEST_ASSERT_EQUAL_STRING("07",lang::tr("07"));              // Not in the table.
+    TEST_ASSERT_EQUAL_STRING("Apagada",lang::tr("Screen","Off")); // The same word, by row.
+    TEST_ASSERT_EQUAL_STRING("Desligado",lang::tr("Alarm","Off"));
+    TEST_ASSERT_EQUAL_STRING("Desligada",lang::tr("Snooze","Off"));
+    TEST_ASSERT_EQUAL_STRING("Wi-Fi",lang::tr("Source","Wi-Fi"));
+    lang::now=lang::Spanish;
+    TEST_ASSERT_EQUAL_STRING("Fecha",lang::tr("Date"));
+    TEST_ASSERT_EQUAL_STRING("No",lang::tr("Snooze","Off"));
+
+    // Accented letters become a plain letter and a mark.
+    const char *word="S\xc3\xa3o";
+    TEST_ASSERT_EQUAL(3,lang::length(word));
+    const char *at=word;
+    TEST_ASSERT_EQUAL('S',lang::next(at).letter);
+    const lang::Glyph a=lang::next(at);
+    TEST_ASSERT_EQUAL('a',a.letter);
+    TEST_ASSERT_EQUAL(lang::Tilde,a.mark);
+    TEST_ASSERT_EQUAL('o',lang::next(at).letter);
+    TEST_ASSERT_EQUAL(0,*at);
+    TEST_ASSERT_TRUE(lang::drawable("Ol\xc3\xa1, a\xc3\xa7\xc3\xa3o"));
+    TEST_ASSERT_FALSE(lang::drawable("\xc3\x81gua"));      // Capital A with an accent.
+    TEST_ASSERT_FALSE(lang::drawable("\xe2\x82\xac"));     // Euro sign.
+    TEST_ASSERT_FALSE(lang::drawable("\xc2\xbfQu\xc3\xa9?")); // Inverted question mark.
+    TEST_ASSERT_EQUAL(0,lang::dots(lang::Plain).top|lang::dots(lang::Plain).below);
+    TEST_ASSERT_TRUE(lang::dots(lang::Cedilla).below && !lang::dots(lang::Cedilla).top);
+    TEST_ASSERT_TRUE(lang::dots(lang::Tilde).top && !lang::dots(lang::Tilde).under);
+
+    // Every translation can be drawn, and no key appears twice.
+    const size_t entries=sizeof(lang::table)/sizeof(lang::table[0]);
+    for(size_t i=0;i<entries;++i) {
+        const lang::Entry &entry=lang::table[i];
+        TEST_ASSERT_TRUE_MESSAGE(lang::drawable(entry.pt),entry.pt);
+        TEST_ASSERT_TRUE_MESSAGE(lang::drawable(entry.es),entry.es);
+        TEST_ASSERT_TRUE_MESSAGE(entry.pt[0] && entry.es[0],entry.en);
+        for(size_t j=0;j<i;++j) TEST_ASSERT_TRUE_MESSAGE(strcmp(entry.en,lang::table[j].en),entry.en);
+    }
+    for(const char *name : lang::names) TEST_ASSERT_TRUE(lang::drawable(name));
+
+    // In every language the menu fits: titles in the page button, labels
+    // beside the minus button, and label plus value across the row.
+    for(uint8_t language=0;language<lang::count;++language) {
+        lang::now=language;
+        TEST_ASSERT_TRUE(lang::length(lang::tr("DONE"))<=9);
+        for(int page=0;page<pages;++page) {
+            const char *title=lang::tr(titles[page]);
+            TEST_ASSERT_TRUE_MESSAGE(lang::length(title)<=9,title);
+            if(language) TEST_ASSERT_NOT_NULL_MESSAGE(lang::find(titles[page]),titles[page]);
+            for(int row=0;row<rows;++row) {
+                const Target target=layout[page][row];
+                if(target==None) continue;
+                const char *name=lang::tr(label(target));
+                if(language && label(target)[0] && strcmp(label(target),"Wi-Fi"))
+                    TEST_ASSERT_NOT_NULL_MESSAGE(lang::find(label(target)),label(target));
+                TEST_ASSERT_TRUE_MESSAGE(lang::length(name)<=11,name);
+                // Walk every value a tap can reach.
+                Settings walk;
+                zoneChoice=0;
+                for(int step=0;step<(wide(target) ? cityCount+1 : 3);++step) {
+                    const char *shown=lang::tr(label(target),value(walk,target));
+                    const int room=wide(target) ? 16 : stepper(target) ? 7 : 23-lang::length(name);
+                    TEST_ASSERT_TRUE_MESSAGE(lang::length(shown)<=room,shown);
+                    TEST_ASSERT_TRUE_MESSAGE(lang::drawable(shown),shown);
+                    advance(walk,target,1);
+                }
+            }
+        }
+        TEST_ASSERT_TRUE(lang::length(lang::tr("Tap again"))<=23-5);
+        // The clock face prompt at size 2 and the setup screen's small lines.
+        TEST_ASSERT_TRUE(lang::length(lang::tr("TAP TO SET THE TIME"))<=19);
+        for(const char *line : {"1. Scan with your phone","   camera, or join:","   Password:",
+                                "2. Follow the page that","   opens, or browse to"})
+            TEST_ASSERT_TRUE_MESSAGE(lang::length(lang::tr(line))<=25,line);
+        for(const char *line : {"No Wi-Fi? Tap the screen to set the time by hand","Tap the screen to cancel",
+                                "This can take 30 seconds","Keep the clock plugged in","Takes about two minutes"})
+            TEST_ASSERT_TRUE_MESSAGE(lang::length(lang::tr(line))<=52,line);
+        // Size 2 lines across the 320-pixel screen.
+        for(const char *line : {"Phone connected","Waiting for phone","Joining your Wi-Fi","Could not join",
+                                "Connected!","Save failed","Starting Wi-Fi setup","WI-FI SETUP","Checking...",
+                                "Up to date","Could not update","Done. Restarting","Wi-Fi connected",
+                                "Wi-Fi offline","Wi-Fi connecting","Waiting for time","Time from battery clock",
+                                "Time synchronized","Time zone chosen","Time zone from Wi-Fi",
+                                "Checking Wi-Fi zone","Time zone fallback"})
+            TEST_ASSERT_TRUE_MESSAGE(lang::length(lang::tr(line))<=26,line);
+        // Buttons.
+        for(const char *line : {"INSTALL","LATER"}) TEST_ASSERT_TRUE(lang::length(lang::tr(line))<=10);
+        for(const char *line : {"SNOOZE","STOP"}) TEST_ASSERT_TRUE(lang::length(lang::tr(line))<=7);
+    }
+    lang::now=lang::English;
+    zoneChoice=0;
+}
+
 void lookupRetries() {
     zones::Lookup job;
     TEST_ASSERT_FALSE(job.start(0));
@@ -637,12 +750,12 @@ void nightBacklight() {
 void touchMenu() {
     using namespace menu;
     TEST_ASSERT_EQUAL(None,hit(160,20,0));
-    TEST_ASSERT_EQUAL(Hours,hit(0,40,0));
-    TEST_ASSERT_EQUAL(Hours,hit(319,79,0));
-    TEST_ASSERT_EQUAL(Date,hit(160,80,0));
-    TEST_ASSERT_EQUAL(Light,hit(160,159,0));
-    TEST_ASSERT_EQUAL(Wifi,hit(160,160,0));
-    TEST_ASSERT_EQUAL(Wifi,hit(160,199,0));
+    TEST_ASSERT_EQUAL(Language,hit(0,40,0));
+    TEST_ASSERT_EQUAL(Language,hit(319,79,0));
+    TEST_ASSERT_EQUAL(Hours,hit(160,80,0));
+    TEST_ASSERT_EQUAL(Date,hit(160,159,0));
+    TEST_ASSERT_EQUAL(Light,hit(160,160,0));
+    TEST_ASSERT_EQUAL(Light,hit(160,199,0));
     TEST_ASSERT_EQUAL(More,hit(159,200,0));
     TEST_ASSERT_EQUAL(Done,hit(160,200,0));
     TEST_ASSERT_EQUAL(More,hit(5,239,1));
@@ -655,9 +768,9 @@ void touchMenu() {
     TEST_ASSERT_EQUAL(AlarmTest,hit(160,199,2));
     TEST_ASSERT_EQUAL(Version,hit(160,40,pages-1));
     TEST_ASSERT_EQUAL(Update,hit(160,119,pages-1));
-    TEST_ASSERT_EQUAL(None,hit(160,160,pages-1));
+    TEST_ASSERT_EQUAL(Wifi,hit(160,160,pages-1));
     TEST_ASSERT_EQUAL(None,hit(160,100,pages));
-    TEST_ASSERT_EQUAL(1,rowOf(Date));
+    TEST_ASSERT_EQUAL(2,rowOf(Date));
     TEST_ASSERT_EQUAL(1,rowOf(Crew));
     TEST_ASSERT_EQUAL(-1,rowOf(Done));
     TEST_ASSERT_EQUAL(-1,rowOf(None));
@@ -680,7 +793,7 @@ void touchMenu() {
     for(Target action : {Done,Wifi,More,None,AlarmTest,Version,Update}) advance(s,action);
     TEST_ASSERT_TRUE(same(s,Settings{}));
     // The first release stored three bytes. The record may only grow.
-    TEST_ASSERT_EQUAL(14,sizeof(Settings));
+    TEST_ASSERT_EQUAL(15,sizeof(Settings));
     TEST_ASSERT_EQUAL(5,offsetof(Settings,alarmOn));
     TEST_ASSERT_EQUAL(3,offsetof(Settings,theme));
     // Bars and small text must stand out from every background.
@@ -1154,6 +1267,7 @@ int main() {
     RUN_TEST(lookupRetries);
     RUN_TEST(zoneMenu);
     RUN_TEST(nightMode);
+    RUN_TEST(languages);
     RUN_TEST(alarmDaysAndSnooze);
     RUN_TEST(outlinedClock);
     RUN_TEST(headerFormat);

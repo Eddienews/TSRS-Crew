@@ -9,6 +9,7 @@
 #include <atomic>
 #include "PhoneStorage.hpp"
 #include "PortalModel.hpp"
+#include "Text.hpp"
 #include "Touch.hpp"
 #include "UsbWifi.hpp"
 
@@ -50,16 +51,16 @@ inline bool requested() {
     return prefs.begin("crew-wifi",false) && prefs.getBool("portal",false) && prefs.remove("portal");
 }
 
-inline void status(const char *text,uint16_t color,const char *detail="") {
+inline void status(const char *words,uint16_t color,const char *detail="") {
     screen->fillRect(0,192,320,48,paper);
     screen->drawFastHLine(0,191,320,rule);
     screen->setTextDatum(MC_DATUM);
     screen->setTextSize(2);
     screen->setTextColor(color,paper);
-    screen->drawString(text,160,208);
+    text::say(*screen,words,160,208);
     screen->setTextSize(1);
     screen->setTextColor(TFT_WHITE,paper);
-    screen->drawString(detail,160,229);
+    text::say(*screen,detail,160,229);
 }
 
 inline void idleStatus() {
@@ -82,7 +83,7 @@ inline void draw() {
     screen->setTextDatum(MC_DATUM);
     screen->setTextSize(2);
     screen->setTextColor(TFT_WHITE,paper);
-    screen->drawString("WI-FI SETUP",160,16);
+    text::say(*screen,"WI-FI SETUP",160,16);
     char payload[96];
     esp_qrcode_config_t qr={drawQr,6,ESP_QRCODE_ECC_LOW};
     if(!portalmodel::wifiQr(apName,apPassword,payload,sizeof(payload)) ||
@@ -102,7 +103,7 @@ inline void draw() {
     for(const auto &line : lines) {
         screen->setTextSize(line.size);
         screen->setTextColor(line.color,paper);
-        screen->drawString(line.text,166,line.y);
+        text::say(*screen,line.text,166,line.y);
     }
     idleStatus();
 }
@@ -128,18 +129,18 @@ small{color:#bbcbcc;white-space:nowrap}
 #msg.ok{color:#86f0a7}
 #msg.bad{color:#ffbe63}
 </style>
-<main><h1>TSRS Crew Wi-Fi setup</h1>
-<p>Choose your home Wi-Fi. The clock uses 2.4&nbsp;GHz networks.</p>
+<main><h1 data-t>TSRS Crew Wi-Fi setup</h1>
+<p data-t>Choose your home Wi-Fi. The clock uses 2.4 GHz networks.</p>
 <div id="list"></div>
-<button id="again" type="button">Search again</button>
-<button id="other" type="button">My network is not listed</button>
+<button id="again" type="button" data-t>Search again</button>
+<button id="other" type="button" data-t>My network is not listed</button>
 <form id="form" hidden>
-<div id="manual"><label for="name">Network name</label>
+<div id="manual"><label for="name" data-t>Network name</label>
 <input id="name" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
-<div id="secret"><label for="pass">Wi-Fi password</label>
+<div id="secret"><label for="pass" data-t>Wi-Fi password</label>
 <input id="pass" type="password" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false">
-<label class="show"><input id="show" type="checkbox">Show password</label></div>
-<button class="go" id="go">Connect the clock</button></form>
+<label class="show"><input id="show" type="checkbox"><span data-t>Show password</span></label></div>
+<button class="go" id="go" data-t>Connect the clock</button></form>
 <p id="msg" role="status"></p></main>
 <script>
 const $=id=>document.getElementById(id),enc=new TextEncoder,dec=new TextDecoder;
@@ -147,8 +148,46 @@ const hex=s=>Array.from(enc.encode(s),b=>b.toString(16).padStart(2,'0')).join(''
 const unhex=h=>dec.decode(new Uint8Array((h.match(/../g)||[]).map(x=>parseInt(x,16))));
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let chosen=null,open=false;
-function say(text,kind){$('msg').textContent=text;$('msg').className=kind||'';}
-function note(text){const p=document.createElement('p');p.textContent=text;$('list').replaceChildren(p);}
+// The page follows the phone's language, not the clock's.
+const T={pt:{
+'TSRS Crew Wi-Fi setup':'Configurar o Wi-Fi do TSRS Crew',
+'Choose your home Wi-Fi. The clock uses 2.4 GHz networks.':'Escolha o Wi-Fi da sua casa. O relógio usa redes de 2,4 GHz.',
+'Search again':'Buscar de novo','My network is not listed':'Minha rede não está na lista',
+'Network name':'Nome da rede','Wi-Fi password':'Senha do Wi-Fi','Show password':'Mostrar a senha',
+'Connect the clock':'Conectar o relógio',
+'No networks found. Search again or enter the name.':'Nenhuma rede encontrada. Busque de novo ou digite o nome.',
+'open, ':'aberta, ','strong':'forte','good':'bom','weak':'fraco',
+'Looking for networks…':'Procurando redes…','Enter the network name.':'Digite o nome da rede.',
+'Wi-Fi passwords have at least 8 characters.':'Senhas de Wi-Fi têm pelo menos 8 caracteres.',
+'Connecting the clock. This can take 30 seconds.':'Conectando o relógio. Pode levar 30 segundos.',
+'The clock did not accept that. Check the name and password.':'O relógio não aceitou. Confira o nome e a senha.',
+'Connected. The clock is restarting and will show the time shortly. You can close this page.':'Conectado. O relógio está reiniciando e logo mostrará a hora. Você pode fechar esta página.',
+' Try again.':' Tente de novo.',
+'Lost contact with the clock. Look at its screen: if it shows the time, setup worked.':'Perdi o contato com o relógio. Olhe a tela dele: se mostrar a hora, a configuração funcionou.',
+'The clock cannot see that network.':'O relógio não encontra essa rede.','The password looks wrong.':'A senha parece errada.',
+'The network did not answer.':'A rede não respondeu.','The network refused the clock.':'A rede recusou o relógio.'
+},es:{
+'TSRS Crew Wi-Fi setup':'Configurar el Wi-Fi del TSRS Crew',
+'Choose your home Wi-Fi. The clock uses 2.4 GHz networks.':'Elige el Wi-Fi de tu casa. El reloj usa redes de 2,4 GHz.',
+'Search again':'Buscar de nuevo','My network is not listed':'Mi red no aparece',
+'Network name':'Nombre de la red','Wi-Fi password':'Contraseña del Wi-Fi','Show password':'Mostrar la contraseña',
+'Connect the clock':'Conectar el reloj',
+'No networks found. Search again or enter the name.':'No se encontraron redes. Busca de nuevo o escribe el nombre.',
+'open, ':'abierta, ','strong':'fuerte','good':'buena','weak':'débil',
+'Looking for networks…':'Buscando redes…','Enter the network name.':'Escribe el nombre de la red.',
+'Wi-Fi passwords have at least 8 characters.':'Las contraseñas de Wi-Fi tienen al menos 8 caracteres.',
+'Connecting the clock. This can take 30 seconds.':'Conectando el reloj. Puede tardar 30 segundos.',
+'The clock did not accept that. Check the name and password.':'El reloj no lo aceptó. Revisa el nombre y la contraseña.',
+'Connected. The clock is restarting and will show the time shortly. You can close this page.':'Conectado. El reloj se está reiniciando y pronto mostrará la hora. Puedes cerrar esta página.',
+' Try again.':' Inténtalo de nuevo.',
+'Lost contact with the clock. Look at its screen: if it shows the time, setup worked.':'Se perdió el contacto con el reloj. Mira su pantalla: si muestra la hora, la configuración funcionó.',
+'The clock cannot see that network.':'El reloj no ve esa red.','The password looks wrong.':'La contraseña parece incorrecta.',
+'The network did not answer.':'La red no respondió.','The network refused the clock.':'La red rechazó el reloj.'
+}}[(navigator.language||'').slice(0,2).toLowerCase()]||{},t=s=>T[s]||s;
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.textContent));
+document.title=t(document.title);
+function say(text,kind){$('msg').textContent=t(text);$('msg').className=kind||'';}
+function note(text){const p=document.createElement('p');p.textContent=t(text);$('list').replaceChildren(p);}
 function pick(net,button){
   chosen=net?net.s:null;open=!!net&&!net.l;
   document.querySelectorAll('.pick').forEach(b=>b.classList.remove('pick'));
@@ -161,7 +200,7 @@ function show(nets){
   $('list').replaceChildren(...nets.map(net=>{
     const b=document.createElement('button'),name=document.createElement('span'),info=document.createElement('small');
     b.type='button';name.textContent=unhex(net.s);
-    info.textContent=(net.l?'':'open, ')+(net.r>-60?'strong':net.r>-75?'good':'weak');
+    info.textContent=t(net.l?'':'open, ')+t(net.r>-60?'strong':net.r>-75?'good':'weak');
     b.append(name,info);b.onclick=()=>pick(net,b);return b;}));
 }
 async function scan(fresh){
@@ -191,7 +230,7 @@ $('form').onsubmit=async event=>{
     try{
       const r=await(await fetch('/status')).json();misses=0;
       if(r.state=='joined'){say('Connected. The clock is restarting and will show the time shortly. You can close this page.','ok');return;}
-      if(r.state=='failed'){say(r.why+' Try again.','bad');$('go').disabled=false;return;}
+      if(r.state=='failed'){say(t(r.why)+t(' Try again.'),'bad');$('go').disabled=false;return;}
     }catch(e){if(++misses>=8)break;}
   }
   say('Lost contact with the clock. Look at its screen: if it shows the time, setup worked.','bad');$('go').disabled=false;
@@ -288,7 +327,7 @@ inline void begin(TFT_eSPI &lcd,bool mayCancel,bool first=false) {
     lcd.setTextDatum(MC_DATUM);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_WHITE,paper);
-    lcd.drawString("Starting Wi-Fi setup",160,115);
+    text::say(lcd,"Starting Wi-Fi setup",160,115);
     pinMode(CREW_SETUP_BUTTON,INPUT_PULLUP);
     touch::begin();
     WiFi.persistent(false);

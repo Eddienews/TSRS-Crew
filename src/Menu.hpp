@@ -7,6 +7,7 @@
 #include "Alarm.hpp"
 #include "Network.hpp"
 #include "Rtc.hpp"
+#include "Text.hpp"
 #include <sys/time.h>
 
 // Tap the clock to open. Tap a row to change it. More turns the page.
@@ -144,7 +145,7 @@ inline void drawValue(TFT_eSPI &lcd,Target target) {
     if(stepper(target)) {
         const int minus=full ? wideMinusX : minusX, plus=full ? widePlusX : plusX;
         lcd.setTextDatum(MC_DATUM);
-        lcd.drawString(value(settings::now,target),full ? 160 : valueX,y+rowHeight/2);
+        text::draw(lcd,lang::tr(label(target),value(settings::now,target)),full ? 160 : valueX,y+rowHeight/2);
         for(int x : {minus,plus}) {
             lcd.drawRoundRect(x-18,y+5,36,rowHeight-10,6,accent);
             lcd.drawString(x==minus ? "-" : "+",x,y+rowHeight/2);
@@ -152,7 +153,8 @@ inline void drawValue(TFT_eSPI &lcd,Target target) {
         return;
     }
     lcd.setTextDatum(MR_DATUM);
-    lcd.drawString(target==Wifi && armed ? "Tap again" : value(settings::now,target),304,y+rowHeight/2);
+    text::draw(lcd,target==Wifi && armed ? lang::tr("Tap again") :
+               lang::tr(label(target),value(settings::now,target)),304,y+rowHeight/2);
 }
 
 inline void drawRows(TFT_eSPI &lcd) {
@@ -167,7 +169,7 @@ inline void draw(TFT_eSPI &lcd) {
     lcd.setTextSize(2);
     lcd.setTextDatum(MC_DATUM);
     lcd.setTextColor(TFT_WHITE,paper);
-    lcd.drawString(titles[page],160,titleHeight/2);
+    text::say(lcd,titles[page],160,titleHeight/2);
     for(int row=0;row<rows;++row) {
         const Target target=layout[page][row];
         if(target==None) continue;
@@ -176,7 +178,7 @@ inline void draw(TFT_eSPI &lcd) {
         lcd.setTextSize(2);
         lcd.setTextDatum(ML_DATUM);
         lcd.setTextColor(TFT_WHITE,paper);
-        if(!wide(target)) lcd.drawString(label(target),16,y+rowHeight/2);
+        if(!wide(target)) text::say(lcd,label(target),16,y+rowHeight/2);
         drawValue(lcd,target);
     }
     if(page==1 && preview) {
@@ -189,10 +191,10 @@ inline void draw(TFT_eSPI &lcd) {
     lcd.setTextDatum(MC_DATUM);
     lcd.drawRoundRect(20,y+4,120,32,6,accent);
     lcd.setTextColor(accent,paper);
-    lcd.drawString(titles[(page+1)%pages],80,y+20);
+    text::say(lcd,titles[(page+1)%pages],80,y+20);
     lcd.fillRoundRect(180,y+4,120,32,6,accent);
     lcd.setTextColor(button,accent);
-    lcd.drawString("DONE",240,y+20);
+    text::say(lcd,"DONE",240,y+20);
 }
 
 inline State close(TFT_eSPI &lcd) {
@@ -275,7 +277,7 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
         page=(page+1)%pages;
         draw(lcd);
     } else {
-        if((disarm || armed) && page==0) drawValue(lcd,Wifi);
+        if((disarm || armed) && page==pages-1) drawValue(lcd,Wifi);
         const int by=stepper(target) ? direction(target,tap.at.x) : 1;
         if(stepper(target) && by) {
             repeating=target;
@@ -295,6 +297,9 @@ inline State tick(TFT_eSPI &lcd,uint32_t now,bool allowed) {
             if(target==ZonePick) {
                 applyZone();
                 drawRows(lcd);
+            } else if(target==Language) {
+                lang::now=settings::now.language; // Every text on the page changes.
+                draw(lcd);
             } else drawValue(lcd,target);
             if((target==Theme || target==Crew) && preview) preview(lcd);
         }

@@ -5,6 +5,7 @@ TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes
 | Feature | What it does |
 | --- | --- |
 | [Touch menu](#touch-menu) | Tap the clock to change hour format, date format, backlight, theme, crew and alarm. |
+| [Languages](#languages) | English, Portuguese and Spanish on every screen. |
 | [Night mode](#night-mode) | Dims the screen or switches it off between two hours. A touch lights it. |
 | [Wi-Fi setup from a phone](#wi-fi-setup-from-a-phone) | The clock opens its own network and serves a setup page. No app. |
 | [Themes and crews](#themes-and-crews) | Four colour themes and three kinds of worker, in any combination. |
@@ -34,17 +35,24 @@ Tap the clock to open the menu. Tap a row to change it. The left button at the b
 
 | Page | Rows |
 | --- | --- |
-| SETTINGS | **Hours** 24-hour or 12-hour. **Date** DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. **Light** Auto, Bright or Dim. **Wi-Fi** starts setup after a second tap. |
+| SETTINGS | **Language** English, Português or Español. **Hours** 24-hour or 12-hour. **Date** DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. **Light** Auto, Bright or Dim. |
 | LOOK | **Theme** and **Crew**, with a preview below. |
 | ALARM | **Alarm** on or off. **Hour** and **Minute** with minus and plus buttons. **Sound** plays a short test. |
 | RING | **Days** Every day, Mon-Fri or Sat-Sun. **Snooze** Off, 5 min or 10 min. **Tone** Chime or Beeps. |
 | NIGHT | **Screen** Normal, Dim or Off between the **From** and **Until** hours. |
 | TIME | **Hour** and **Minute** of the clock itself. **Set by** shows Wi-Fi, Hand, Battery or Not set. |
 | DATE | **Day**, **Month** and **Year**. |
-| ZONE | **Automatic** or one of 52 cities, chosen with **-** and **+**. **Offset** and **From** show what the clock is using. |
-| ABOUT | **Version**. **Update** checks for a newer version. **Clock chip** shows None, Not set or Running. |
+| ZONE | **Automatic** or one of 52 cities, chosen with **-** and **+**. **Offset** and **Source** show what the clock is using. |
+| SYSTEM | **Version**. **Update** checks for a newer version. **Clock chip** shows None, Not set or Running. **Wi-Fi** starts setup after a second tap. |
 
 In 12-hour mode the tens place is empty before ten o'clock and there is no AM or PM on the clock face. The date format chosen here replaces the build default.
+
+## Languages
+
+**Language** at the top of the first menu page switches every screen between English, Portuguese and Spanish at once: the menu, the startup screen, the alarm, updates and Wi-Fi setup. The choice is stored on the clock. The setup page on the phone follows the phone's language, not the clock's.
+
+- The display font has no accented letters. The clock draws each as its plain letter with a mark added, for lower-case letters only, so titles in capitals are worded without accents.
+- All text is in `include/Lang.hpp`, keyed by the English wording. A text missing from the table is shown in English. The host tests check that every translation can be drawn and fits its place on the menu.
 
 ## Wi-Fi setup from a phone
 
@@ -85,7 +93,7 @@ The NIGHT page dims the screen or switches it off between two hours each day, 22
 
 ## Use without Wi-Fi
 
-A clock with no saved network shows the setup screen. Tap it to do without Wi-Fi. The clock remembers that choice and stops offering setup at startup. **Wi-Fi** on the SETTINGS page still opens it later.
+A clock with no saved network shows the setup screen. Tap it to do without Wi-Fi. The clock remembers that choice and stops offering setup at startup. **Wi-Fi** on the SYSTEM page still opens it later.
 
 A clock that has no time shows **TAP TO SET THE TIME**, and a tap opens the TIME page. Set the hour and minute there and the date on the next page. Each change takes effect at once. Changing the minute starts it at zero seconds, so press at the turn of a minute on another clock to match it.
 
@@ -108,7 +116,7 @@ A DS3231 module on the four-pin connector that carries GPIO22 and GPIO27 lets th
 | SDA | GPIO27 |
 | SCL | GPIO22 |
 
-The pins are `CREW_RTC_SDA` and `CREW_RTC_SCL`. No setting is needed. The clock looks for the module at startup and **Clock chip** on the ABOUT page shows what it found.
+The pins are `CREW_RTC_SDA` and `CREW_RTC_SCL`. No setting is needed. The clock looks for the module at startup and **Clock chip** on the SYSTEM page shows what it found.
 
 - The module is set whenever the network sets the clock and whenever the time is changed on the menu. A module fitted to a clock with neither shows **Not set** until one of them happens.
 - At startup the clock takes the module's time and **Set by** shows Battery. The network takes over again when it answers.
@@ -148,7 +156,7 @@ export PLATFORMIO_CORE_DIR="$PWD/.pio-core"
 - The first installation must be this full upload over USB, because the firmware uses its own partition table with two application slots. Later versions can arrive [over Wi-Fi](#updates-over-wi-fi).
 - On macOS with a CH340 adapter, set `upload_speed = 115200` in the `[hardware]` section of `platformio.ini` if uploads fail.
 - Saved Wi-Fi networks and menu choices survive an upload.
-- The version shown on the startup screen and the ABOUT page comes from `CREW_VERSION` in `platformio.ini`.
+- The version shown on the startup screen and the SYSTEM page comes from `CREW_VERSION` in `platformio.ini`.
 - The serial log is at 115200 baud. A good start prints `TSRS Crew v... strip=ready`.
 
 ## Touch calibration
@@ -165,7 +173,7 @@ The light sensor on GPIO34 barely reacts in a lit room. On the test board it rea
 
 ## Updates over Wi-Fi
 
-**Update** on the ABOUT page looks for a newer version, shows it and installs it when asked. The clock checks only when asked.
+**Update** on the SYSTEM page looks for a newer version, shows it and installs it when asked. The clock checks only when asked.
 
 The address is `server` in the `[product]` section of `platformio.ini`:
 
@@ -226,7 +234,7 @@ It fills in `sha256` and `signature` for the application part. The command needs
 
 Without `update-key.pub.pem` the clock relies on HTTPS and the checksum alone. Then anyone who controls the address controls the clocks that use it.
 
-Version 0.7.1 was published this way and installed from the ABOUT page of a clock running 0.7.0, which confirmed it after restarting.
+Version 0.7.1 was published this way and installed from that page, then named ABOUT, of a clock running 0.7.0, which confirmed it after restarting.
 
 Bench builds exercise this path against the installer files SegmentCrew publishes, trusting a separate key in `tools/bench-update-key.pub.pem`: `crew_ota_test` installs a signed image, `crew_ota_wrong` is signed for a checksum the download does not match, `crew_ota_badsig` carries a signature made for something else, `crew_ota_unsigned` carries none, and `crew_ota_crash` stops at startup to trigger rollback. Only the first may install.
 
