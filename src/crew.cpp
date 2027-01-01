@@ -13,6 +13,7 @@
 #endif
 #include "UsbWifi.hpp"
 #include "Themes.hpp"
+#include "Worker.hpp"
 #ifdef CYD_AUTO_PANEL
 #include "PanelDetect.hpp"
 #endif
@@ -203,57 +204,9 @@ void ladder(const crew::Job &j,const crew::Pose &p) {
     for(int y=p.ground-5;y>=p.ladder;y-=9) box(x-5,y,12,2,look->rail);
 }
 
-void worker(const crew::Pose &p) {
-    int x=p.x,y=p.feet;
-    const auto &o=*suit;
-    if(x<-14 || x>334 || y<top || y-32>=top+band) return;
-    for(int s : {-1,1}) {
-        int f=y-(p.step*s>0?3:0);
-        int leg=x+s*3+(y==p.ground?s*p.step:0);
-        box(leg-2,y-9,4,f-y+9,o.legs);
-        box(leg-2+(p.direction<0?-1:0),f-2,5,3,o.shoe);
-        box(leg-2,f-2,4,1,o.sock);
-    }
-    y-=p.step==1;
-    box(x-6,y-17,12,11,o.line);
-    box(x-5,y-17,10,9,o.torso);
-    for(int s : {-3,2}) box(x+s,y-16,2,8,o.stripe);
-    box(x-5,y-12,10,2,o.belt);
-    box(x-5,y-24,10,7,o.line);
-    if(o.head==themes::Helmet) {
-        // A wide visor inside a round helmet, with a glint on the leading side.
-        box(x-6,y-28,12,10,o.hat);
-        box(x-4,y-30,8,2,o.hat);
-        box(x-4+p.direction,y-26,8,6,o.face);
-        box(x+3*p.direction-1,y-25,2,2,o.eye);
-        box(x-6,y-19,12,2,o.brim);
-    } else {
-        box(x-4+p.direction,y-23,8,5,o.face);
-        if(o.head==themes::Antenna) {
-            // Two lit eyes, a flat head and a short aerial.
-            for(int s : {-2,2}) box(x+p.direction+s-1,y-22,2,2,o.eye);
-            box(x-5,y-27,10,3,o.hat);
-            box(x-1,y-29,2,2,o.brim);
-            box(x-2,y-31,4,2,o.shine);
-        } else {
-            box(x+2*p.direction-1,y-23,2,3,o.eye);
-            box(x-5,y-27,10,4,o.hat);
-            box(x-3,y-29,6,3,o.hat);
-            box(x-1,y-28,2,3,o.shine);
-            box(x-6+p.direction,y-25,12,2,o.brim);
-        }
-    }
-    for(int s : {-1,1}) {
-        int hand=p.carrying?y-17:(y<p.ground?y-16+s*p.step*4:y-12+s*p.step);
-        int end=x+7*s;
-        if(s*p.reach>0) {
-            end+=p.reach;
-            hand=y-19;
-        }
-        for(int k=0;k<3;++k)
-            strip.drawLine(x+4*s,y-16+k-top,end,hand+k-top,o.arm);
-        box(end-1,hand,3,3,o.hand);
-    }
+void worker(const crew::Pose &p,int member=0) {
+    drawn::worker(p,drawn::member(*suit,member),top,band,box,
+        [](int x0,int y0,int x1,int y1,uint16_t color) { strip.drawLine(x0,y0-top,x1,y1-top,color); });
 }
 
 void cargo(const crew::Pose &p) {
@@ -288,7 +241,7 @@ void paint(Face face,bool dots,int t) {
         for(int lane=2;lane>=0;--lane)
             for(int i=0;i<count;++i) if(plan.jobs[i].lane==lane) {
                 cargo(actors[i]);
-                worker(actors[i]);
+                worker(actors[i],i);
             }
         strip.pushSprite(0,top);
     }
@@ -508,8 +461,8 @@ void previewLook(TFT_eSPI &screen) {
     box(72,top+30,176,2,look->rail);
     const int feet=top+30;
     worker(crew::Pose{104,feet,feet,feet,1,0,false,{0,0},0,0});
-    worker(crew::Pose{160,feet,feet,feet,1,1,false,{0,0},0,0});
-    worker(crew::Pose{216,feet,feet,feet,-1,-1,false,{0,0},0,6});
+    worker(crew::Pose{160,feet,feet,feet,1,1,false,{0,0},0,0},1);
+    worker(crew::Pose{216,feet,feet,feet,-1,-1,false,{0,0},0,6},2);
     strip.pushSprite(0,144);
 }
 

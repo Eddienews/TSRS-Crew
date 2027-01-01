@@ -1,0 +1,34 @@
+{
+  "name": {"en": "Ants", "pt": "Formigas", "es": "Hormigas"},
+  "inks": {"o": "#5a1410", "f": "#d8442c", "d": "#a02a1c", "l": "#ff8a60", "a": "#e8603c", "w": "#ffffff", "k": "#14141c", "m": "#ffc860"},
+  "colors": {"legs": "#a02a1c", "shoe": "#e8603c", "sock": "#d8442c", "line": "#5a1410", "torso": "#d8442c", "stripe": "#2f62b8", "belt": "#2f62b8", "arm": "#e8603c", "hand": "#ff8a60"},
+  "head": [
+    ".aa.......aa..",
+    "...a.....a....",
+    "...a.....a....",
+    "....a...a.....",
+    "...offfffo....",
+    "..offllfffo...",
+    ".offflfffffo..",
+    ".ofwwfffwwfo..",
+    ".ofwkfffwkfo..",
+    ".odwkfffwkdo..",
+    "..odffffddo...",
+    "...mmoooomm...",
+    "....mooom....."
+  ],
+  "tail": [
+    "..ooo...",
+    ".odddo..",
+    "odlddo..",
+    "odldddoo",
+    "oddddddd",
+    ".odddoo.",
+    "..ooo..."
+  ],
+  "members": [
+    {},
+    {"inks": {"o": "#3a2010", "f": "#9a5a30", "d": "#6e3c1c", "l": "#d09060", "a": "#b87444"}, "colors": {"legs": "#6e3c1c", "shoe": "#b87444", "sock": "#9a5a30", "line": "#3a2010", "torso": "#9a5a30", "stripe": "#38b098", "belt": "#38b098", "arm": "#b87444", "hand": "#d09060"}},
+    {"inks": {"o": "#6a4008", "f": "#e8a020", "d": "#b87010", "l": "#ffe080", "a": "#d08818", "m": "#fff0c0"}, "colors": {"legs": "#b87010", "shoe": "#d08818", "sock": "#e8a020", "line": "#6a4008", "torso": "#e8a020", "stripe": "#2a8a48", "belt": "#2a8a48", "arm": "#d08818", "hand": "#ffe080"}}
+  ]
+}

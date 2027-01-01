@@ -27,7 +27,11 @@ constexpr Palette palettes[]={
 };
 constexpr unsigned paletteCount=sizeof(palettes)/sizeof(palettes[0]);
 
-enum Head : uint8_t { HardHat, Antenna, Helmet };
+enum Head : uint8_t { HardHat, Antenna, Helmet, Drawn };
+
+// A small picture, one character a pixel: '.' is clear, and 'a' onward are
+// the inks. It faces right and is mirrored for a worker facing left.
+struct Art { uint8_t width, height; const char *rows; };
 
 struct Outfit {
     const char *name;
@@ -38,7 +42,16 @@ struct Outfit {
     uint16_t face, eye;
     uint16_t hat, shine, brim;          // Headgear, its highlight, its rim
     uint16_t arm, hand;
+    // Crews from crews/*.json draw their own head, and may add a tail and a
+    // badge on the chest. Their members may differ, as cats do.
+    Art art, tail, badge;
+    const uint16_t *inks;
+    const Outfit *team;
+    uint8_t teamSize;
 };
+}
+#include "CustomCrews.hpp" // Written by tools/make-crew.py
+namespace themes {
 
 constexpr Outfit outfits[]={
     {"Builders", HardHat, 0x2b71, 0x0842, 0xe73c, 0x0842, 0xfba0, 0xff05, 0xe73c,
@@ -51,6 +64,7 @@ constexpr Outfit outfits[]={
      rgb(240,243,247), rgb(48,120,220), rgb(170,178,190),
      rgb(36,44,72), rgb(150,200,255), rgb(240,243,247), rgb(255,255,255), rgb(170,178,190),
      rgb(226,230,236), rgb(170,178,190)},
+    CUSTOM_CREWS
 };
 constexpr unsigned outfitCount=sizeof(outfits)/sizeof(outfits[0]);
 }
