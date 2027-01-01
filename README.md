@@ -1,4 +1,4 @@
-# TSRS Crew · v0.7.11-beta
+# TSRS Crew · v0.7.12-beta
 
 TSRS Crew is a desk clock on which a crew of tiny workers climbs ladders, passes glowing bars between them and rebuilds the time every minute. This is its open-source firmware, for a 2.8-inch ESP32 touch display board.
 
