@@ -40,7 +40,7 @@ constexpr Entry table[]={
     {"Bright","Forte","Fuerte"},{"Light|Dim","Fraco","Tenue"},
     {"Set up","Configurar","Configurar"},{"Tap again","Toque de novo","Toca otra vez"},
     {"Site","Obra","Obra"},{"Amber","Laranja","Naranja"},{"Ice","Gelo","Hielo"},
-    {"Paper","Papel","Papel"},{"Builders","Pedreiros","Obreros"},{"Robots","Robôs","Robots"},
+    {"Paper","Papel","Papel"},{"Builders","Construtores","Obreros"},{"Robots","Robôs","Robots"},
     {"Astronauts","Astronautas","Astronautas"},
     CUSTOM_CREW_NAMES
     {"Alarm|On","Ligado","Activada"},{"Alarm|Off","Desligado","Apagada"},
