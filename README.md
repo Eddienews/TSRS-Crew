@@ -71,7 +71,26 @@ The clock's own network uses WPA2 with a new random password each time, so the h
 
 ## Themes and crews
 
-Themes are **Site**, **Amber**, **Ice** and **Paper**. Crews are **Builders**, **Robots** and **Astronauts**. The startup, menu and setup screens keep their own colours. Palettes and outfits are tables in `include/Themes.hpp`.
+Themes are **Site**, **Amber**, **Ice** and **Paper**. Crews are **Builders**, **Robots**, **Astronauts**, **Ants**, **Cats** and **Nori**. The startup, menu and setup screens keep their own colours. Palettes and the first three outfits are tables in `include/Themes.hpp`.
+
+### Your own crew
+
+A crew is a small JSON file in `crews/`: its name in three languages, its colours and a few pictures drawn with letters, one letter a pixel. Copy `crews/ants.json` and change it.
+
+- **head** is up to 16 × 16 pixels. **tail** (up to 8 wide and 12 tall) and **badge** (up to 8 × 8) are optional. Draw them facing right.
+- **members** gives the crew up to six workers with other colours.
+
+Check the files and write `include/CustomCrews.hpp`, then see the crew on a computer with the clock's own drawing code:
+
+```sh
+python3 tools/make-crew.py
+mkdir -p .build
+g++ -std=gnu++11 -O2 -o .build/crew-preview tools/crew-preview.cpp
+.build/crew-preview sheet Ants | ffmpeg -y -f rawvideo -pix_fmt rgb24 -s 320x240 -i - -vf scale=1280:-1:flags=neighbor .build/ants.png
+.build/crew-preview scene Ants 0 959 1000 7 | ffmpeg -y -f rawvideo -pix_fmt rgb24 -s 320x240 -r 30 -i - -vf scale=1280:-1:flags=neighbor -pix_fmt yuv420p .build/ants.mp4
+```
+
+The sheet shows every pose on the four themes. The scene takes a theme number, two times and a seed. Build the firmware afterwards to use the crew on a board.
 
 ## Alarm
 

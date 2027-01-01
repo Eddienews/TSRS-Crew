@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "Themes.hpp"
 
 // Screen text in English, Portuguese and Spanish, free of Arduino calls for
 // host tests. The code names every text in English, and tr() swaps in the
@@ -41,6 +42,7 @@ constexpr Entry table[]={
     {"Site","Obra","Obra"},{"Amber","Laranja","Naranja"},{"Ice","Gelo","Hielo"},
     {"Paper","Papel","Papel"},{"Builders","Pedreiros","Obreros"},{"Robots","Robôs","Robots"},
     {"Astronauts","Astronautas","Astronautas"},
+    CUSTOM_CREW_NAMES
     {"Alarm|On","Ligado","Activada"},{"Alarm|Off","Desligado","Apagada"},
     {"Play","Tocar","Probar"},{"Every day","Todo dia","Cada día"},{"Mon-Fri","Seg-Sex","Lun-Vie"},
     {"Sat-Sun","Sáb-Dom","Sáb-Dom"},{"Snooze|Off","Desligada","No"},

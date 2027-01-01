@@ -1,0 +1,35 @@
+{
+  "name": {"en": "Cats", "pt": "Gatos", "es": "Gatos"},
+  "inks": {"o": "#3a1f10", "f": "#f08a30", "d": "#c05a18", "w": "#fff2dc", "p": "#ff9a9a", "e": "#1c2a18", "y": "#ffd028", "h": "#fff0a0", "t": "#f08a30", "u": "#c05a18"},
+  "colors": {"legs": "#2f62b8", "shoe": "#fff2dc", "sock": "#ffd028", "line": "#3a1f10", "torso": "#f08a30", "stripe": "#2f62b8", "belt": "#2f62b8", "arm": "#f08a30", "hand": "#fff2dc"},
+  "head": [
+    ".oo......oo.",
+    ".ofo....ofo.",
+    ".ofpoyyopfo.",
+    ".offyhyyffo.",
+    "yyyyyyyyyyyy",
+    "offffddffffo",
+    "offeffffeffo",
+    "offeffffeffo",
+    "oddffppffddo",
+    "offfwwwwfffo",
+    ".offwwwwffo.",
+    "..oooooooo.."
+  ],
+  "tail": [
+    ".tt...",
+    "ttu...",
+    "tt....",
+    "tu....",
+    "tt....",
+    "ttu...",
+    ".ttt..",
+    "..uttt",
+    "...ttt"
+  ],
+  "members": [
+    {},
+    {"inks": {"o": "#20242c", "f": "#8c95a4", "d": "#5c6472", "w": "#f4f6fa", "t": "#8c95a4", "u": "#5c6472"}, "colors": {"line": "#20242c", "torso": "#8c95a4", "arm": "#8c95a4", "hand": "#f4f6fa", "shoe": "#f4f6fa", "legs": "#b8382c", "stripe": "#b8382c", "belt": "#b8382c"}},
+    {"inks": {"o": "#8a7458", "f": "#fff6e6", "d": "#e0b070", "w": "#ffffff", "t": "#e0b070", "u": "#a87838"}, "colors": {"line": "#8a7458", "torso": "#fff6e6", "arm": "#e0b070", "hand": "#f0a090", "shoe": "#e0b070", "legs": "#1f8a5c", "stripe": "#1f8a5c", "belt": "#1f8a5c"}}
+  ]
+}

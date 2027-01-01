@@ -1,5 +1,6 @@
 .venv/
 .pio/
+.build/
 .pio-core/
 include/secrets.local.h*
 private/

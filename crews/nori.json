@@ -1,0 +1,29 @@
+{
+  "name": {"en": "Nori", "pt": "Nori", "es": "Nori"},
+  "inks": {"w": "#f2ece4", "s": "#c9bfb4", "k": "#16161c", "e": "#fff4d8", "o": "#f06a28", "c": "#ff8a70", "r": "#8c8c98", "q": "#f8b090"},
+  "colors": {"legs": "#50505c", "shoe": "#f06a28", "sock": "#ff9a60", "line": "#8a8078", "torso": "#f2ece4", "stripe": "#f2ece4", "belt": "#f2ece4", "arm": "#c4b8ac", "hand": "#f06a28"},
+  "head": [
+    "....woo.......",
+    "....wooo......",
+    "......r.......",
+    "......r.......",
+    "..wwwwwwwwww..",
+    ".wwwwwwwwwwww.",
+    ".wkkkkkkkkkkw.",
+    "owkkekkkkekkwo",
+    "owkkekkkkekkwo",
+    "owkckkeekkckwo",
+    ".wkkkkkkkkkkw.",
+    ".swwwwwwwwwws.",
+    "..ssssssssss.."
+  ],
+  "badge": [
+    ".ooooo.",
+    "ooowooo",
+    "ooqwqoo",
+    "owwwwwo",
+    "ooqwqoo",
+    "ooowooo",
+    ".ooooo."
+  ]
+}
